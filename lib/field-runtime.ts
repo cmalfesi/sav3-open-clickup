@@ -1,3 +1,4 @@
+import {progressPercent} from './progress-field';
 import {AccessError,type Actor} from './access-context';
 import {isEmptyValue} from './advanced-filters';
 export type FieldSettings={required?:boolean;defaultValue?:unknown;adminOnly?:boolean;readerIds?:string[];editorIds?:string[];formula?:string};
@@ -22,7 +23,7 @@ export async function applyFieldDefaults(db:D1Database,listId:string,taskId:stri
  await db.prepare(`INSERT OR IGNORE INTO CustomFieldValue(id,taskId,customFieldId,value) SELECT lower(hex(randomblob(16))),?,f.id,json_quote(json_extract(f.config,'$.defaultValue')) FROM CustomField f JOIN List l ON l.id=? WHERE (f.listId=l.id OR EXISTS(SELECT 1 FROM CustomFieldLocation p WHERE p.customFieldId=f.id AND (p.listId=l.id OR p.spaceId=l.spaceId))) AND json_valid(f.config) AND json_type(f.config,'$.defaultValue') IS NOT NULL AND json_type(f.config,'$.defaultValue')<>'null' AND f.type<>'FORMULA'`).bind(taskId,listId).run();
 }
 export function decorateFieldValues<T extends {id:string;customFieldId:string;value:unknown}>(a:Actor,fields:{id:string;type:string;config:unknown}[],values:T[],taskId:string):T[]{
- const visible=fields.filter(f=>canReadField(a,f.config)),ids=new Set(visible.map(f=>f.id)),out=values.filter(v=>ids.has(v.customFieldId));
+ const visible=fields.filter(f=>canReadField(a,f.config)),ids=new Set(visible.map(f=>f.id)),out=values.filter(v=>ids.has(v.customFieldId)).map(v=>{const f=visible.find(f=>f.id===v.customFieldId)!;return f.type==='PROGRESS'?{...v,value:progressPercent(v.value,f.config)}:v;});
  const raw=Object.fromEntries(out.map(v=>[v.customFieldId,v.value]));
  for(const f of visible.filter(f=>f.type==='FORMULA')){let value:number|null=null;try{value=evaluateFormula(fieldSettings(f.config).formula??'',raw);}catch{/* An imported invalid formula is unavailable. */}out.push({id:'computed:'+taskId+':'+f.id,taskId,customFieldId:f.id,value} as unknown as T);}
  return out;

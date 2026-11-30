@@ -465,7 +465,7 @@ function TaskRow({
         style={gridStyle}
         onClick={() => !renaming && onOpenTask(task.id)}
       >
-        <div className="flex min-w-0 items-center gap-1.5 py-2">
+        <div className="flex min-w-0 items-center gap-1.5 py-2 pr-[10px]">
           {handle && <span className="-ml-1 flex w-3 shrink-0 justify-center">{handle}</span>}
           <span className="flex w-4 shrink-0 justify-center" onClick={(e) => e.stopPropagation()}>
             <input
@@ -583,7 +583,7 @@ function TaskRow({
             style={gridStyle}
             onClick={() => onOpenTask(sub.id)}
           >
-            <div className="flex min-w-0 items-center gap-1.5 py-2" style={{paddingLeft:childIndent}}>
+            <div className="flex min-w-0 items-center gap-1.5 py-2 pr-[10px]" style={{paddingLeft:childIndent}}>
               <span className="shrink-0"><StatusCircle status={sub.status} /></span>
               <span title={sub.name} className="min-w-0 truncate text-[13px] text-cu-text">{sub.name}</span>
               <TaskTagSummary tags={sub.tags ?? []}/>

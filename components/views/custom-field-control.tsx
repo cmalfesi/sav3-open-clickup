@@ -1,5 +1,6 @@
 "use client";
 
+import {progressPercent} from "@/lib/progress-field";
 import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { openFieldManager } from "@/components/custom-fields/manager";
@@ -23,6 +24,8 @@ export function CustomFieldControl({
 }) {
   const {currentUser,authorization}=useWorkspace();
   const config=field.config as {editorIds?:string[]}|null;
+  const readOnly=authorization.role==='GUEST'||!!(config?.editorIds?.length&&!['OWNER','ADMIN'].includes(authorization.role)&&!config.editorIds.includes(currentUser.id));
+  if(field.type===CustomFieldType.PROGRESS)return <ProgressControl field={field} value={value} onChange={onChange} readOnly={readOnly}/>;
   if(config?.editorIds?.length&&!['OWNER','ADMIN'].includes(authorization.role)&&!config.editorIds.includes(currentUser.id))return <span title="Campo de solo lectura">{Array.isArray(value)?value.map(v=>field.options.find(o=>o.id===v)?.label??String(v)).join(', '):field.options.find(o=>o.id===value)?.label??String(value??'—')}</span>;
   if(field.type===CustomFieldType.FORMULA)return <span title="Calculado automáticamente">{value===null||value===undefined?"—":String(value)}</span>;
   // inline types (no popover)
@@ -174,4 +177,17 @@ function TextEditor({
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+
+function ProgressControl({field,value,onChange,readOnly}:{field:CustomFieldWithOptions;value:unknown;onChange:(value:unknown)=>void;readOnly:boolean}) {
+ const percentage=progressPercent(value,field.config);
+ const [open,setOpen]=useState(false),[draft,setDraft]=useState(''),[error,setError]=useState('');
+ const display=percentage===null?<span className="text-cu-text-tertiary">—</span>:<span className="flex w-full min-w-0 items-center gap-2"><span role="progressbar" aria-label={field.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage} className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-cu-hover-strong"><span className="block h-full rounded-full bg-cu-purple" style={{width:percentage+'%'}}/></span><span className="shrink-0 tabular-nums">{percentage}%</span></span>;
+ if(readOnly)return <span title="Campo de solo lectura" className="block w-full text-[13px]">{display}</span>;
+ function commit(event:React.FormEvent){event.preventDefault();const next=draft.trim()===''?null:Number(draft);if(next!==null&&(!Number.isFinite(next)||next<0||next>100)){setError('Ingresá un porcentaje entre 0 y 100.');return;}if(next!==percentage)onChange(next);setOpen(false);}
+ return <Popover.Root open={open} onOpenChange={next=>{setOpen(next);if(next){setDraft(percentage===null?'':String(percentage));setError('');}}}>
+  <Popover.Trigger asChild><button type="button" aria-label={field.name+': '+(percentage===null?'sin valor':percentage+'%')} onClick={e=>e.stopPropagation()} className="w-full min-w-0 rounded text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-cu-purple">{display}</button></Popover.Trigger>
+  <Popover.Portal><Popover.Content sideOffset={6} align="start" onClick={e=>e.stopPropagation()} className="z-50 w-[240px] rounded-lg border border-cu-border bg-cu-panel p-3 text-cu-text shadow-lg"><form onSubmit={commit} className="space-y-2"><label className="block text-sm">{field.name} (%)<input autoFocus type="number" min={0} max={100} step="any" value={draft} onChange={e=>{setDraft(e.target.value);setError('');}} className="mt-1 w-full rounded border border-cu-border px-2 py-1.5 text-sm outline-none focus:border-cu-purple"/></label>{error&&<p role="alert" className="text-sm text-cu-urgent">{error}</p>}<div className="flex justify-end gap-2"><button type="button" onClick={()=>setOpen(false)} className="rounded border border-cu-border px-2 py-1 text-sm">Cancelar</button><button type="submit" className="rounded bg-cu-purple px-2 py-1 text-sm text-white">Guardar</button></div></form></Popover.Content></Popover.Portal>
+ </Popover.Root>;
 }

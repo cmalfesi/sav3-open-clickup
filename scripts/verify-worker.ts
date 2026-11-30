@@ -135,6 +135,20 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  const logged=await mf.dispatchFetch('https://site.test/api/auth/login',{method:'POST',headers:{Origin:'https://site.test','Content-Type':'application/json'},body:JSON.stringify({email:'recovery@example.test',password:generated.password})});
  if(logged.status!==200)throw new Error('Generated password login failed '+logged.status);
  console.log('Owner-generated password accepted by compiled login');
+ await db.batch([
+  db.prepare("INSERT INTO CustomField(id,listId,name,type,config) VALUES('progress-imported','l','KR Confidence','PROGRESS',?)").bind(JSON.stringify({start:0,end:100})),
+  db.prepare('INSERT INTO CustomFieldValue(id,taskId,customFieldId,value) VALUES(?,?,?,?)').bind('progress-imported-value',first.id,'progress-imported',JSON.stringify(JSON.stringify({current:70,percent_complete:70}))),
+ ]);
+ const progressTask=await web('/api/tasks/'+first.id) as {customFieldValues:{customFieldId:string;value:unknown}[]};
+ if(progressTask.customFieldValues.find(v=>v.customFieldId==='progress-imported')?.value!==70)throw new Error('Imported progress is not numeric in task details');
+ const progressList=await web('/api/lists/l') as {tasks:{id:string;customFieldValues:{customFieldId:string;value:unknown}[]}[]};
+ if(progressList.tasks.find(t=>t.id===first.id)?.customFieldValues.find(v=>v.customFieldId==='progress-imported')?.value!==70)throw new Error('Imported progress is not numeric in list data');
+ await web('/api/tasks/'+first.id+'/fields/progress-imported','PUT',{value:0});
+ const zeroProgress=await web('/api/tasks/'+first.id) as {customFieldValues:{customFieldId:string;value:unknown}[]};
+ if(zeroProgress.customFieldValues.find(v=>v.customFieldId==='progress-imported')?.value!==0)throw new Error('Zero progress was lost');
+ const invalidProgress=await mf.dispatchFetch('https://site.test/api/tasks/'+first.id+'/fields/progress-imported',{method:'PUT',headers:{...native,'Content-Type':'application/json'},body:JSON.stringify({value:101})});if(invalidProgress.status!==400)throw new Error('Out-of-range progress accepted');
+ console.log('Imported progress normalized in task/list responses, zero editable and validation retained');
+
  const cookie=logged.headers.get('Set-Cookie')!.split(';')[0];
  // Exercise the same cookie and renewal header through the compiled Worker.
  if(!logged.headers.get('Set-Cookie')?.includes('Max-Age=432000'))throw new Error('Login cookie does not last five days');
