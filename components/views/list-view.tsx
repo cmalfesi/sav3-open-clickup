@@ -586,6 +586,7 @@ function TaskRow({
             <div className="flex min-w-0 items-center gap-1.5 py-2" style={{paddingLeft:childIndent}}>
               <span className="shrink-0"><StatusCircle status={sub.status} /></span>
               <span title={sub.name} className="min-w-0 truncate text-[13px] text-cu-text">{sub.name}</span>
+              <TaskTagSummary tags={sub.tags ?? []}/>
             </div>
             <div className="py-2">
               {sub.assignees.length > 0 && (

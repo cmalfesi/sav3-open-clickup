@@ -59,6 +59,8 @@ beforeAll(async () => {
   await p.checklist.create({data:{taskId:"task-0",name:"Checklist"}});
   await p.task.update({where:{id:"task-0"},data:{dueDate:new Date("2026-11-20T12:00:00Z")}});
   await p.task.create({data:{id:"private-sub",name:"Hidden subtask",listId:"test-list",statusId:"test-status",parentId:"task-0"}});
+  await p.tag.create({data:{id:"sub-tag",spaceId:"test-space",name:"KR1.1"}});
+  await p.taskTag.create({data:{taskId:"private-sub",tagId:"sub-tag"}});
   await p.taskDependency.create({ data: { blockerId: "task-0", blockedId: "task-129" } });
 }, 30_000);
 
@@ -149,7 +151,11 @@ describe("large lists on D1", () => {
     await withActor(a,async()=>{
       const child=await getTaskDetail('private-sub');
       expect(child?.parent).toEqual({id:'task-0',name:'Task 0',listId:'test-list'});
-      expect((await getTaskDetail('task-0'))?.parent).toBeNull();
+      const parent=await getTaskDetail('task-0');
+      expect(parent?.parent).toBeNull();
+      expect(parent?.subtasks[0]?.tags[0]?.tag.name).toBe('KR1.1');
+      const list=await getListData('test-list');
+      expect(list?.tasks.find(t=>t.id==='task-0')?.subtasks[0]?.tags[0]?.tag.name).toBe('KR1.1');
     });
   });
   it("makes a directly shared subtask discoverable without revealing its parent or siblings",async()=>{

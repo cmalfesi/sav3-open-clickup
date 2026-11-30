@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import {vi} from "vitest";
+import {createMentionSuggestion,type MentionItem} from "@/lib/mention-suggestion";
+import type {SuggestionProps} from "@tiptap/suggestion";
 import { extractMentionIds } from "@/lib/mentions";
 
 describe("extractMentionIds", () => {
@@ -33,4 +36,29 @@ describe("extractMentionIds", () => {
     const html = '<span data-id="u9" data-type="mention" class="mention">@Z</span>';
     expect(extractMentionIds(html)).toEqual(["u9"]);
   });
+});
+
+
+describe('mention suggestion directory',()=>{
+ it('keeps every matching person available beyond the first six and filters names locally',async()=>{
+  const people=Array.from({length:30},(_,i)=>({id:String(i),label:'Persona '+String(i).padStart(2,'0')}));
+  const refresh=vi.fn().mockResolvedValue(people),suggestion=createMentionSuggestion(()=>[],refresh);
+  const items=suggestion.items as (props:{query:string})=>Promise<MentionItem[]>;
+  expect(await items({query:''})).toHaveLength(30);
+  expect(await items({query:'PERSONA 29'})).toEqual([people[29]]);
+  expect(refresh).toHaveBeenCalledTimes(1);
+ });
+ it('refreshes eligibility on the next opening rather than retaining a revoked person',async()=>{
+  const refresh=vi.fn().mockResolvedValueOnce([{id:'former',label:'Former'}]).mockResolvedValueOnce([]);
+  const suggestion=createMentionSuggestion(()=>[{id:'former',label:'Stale bootstrap'}],refresh);
+  const items=suggestion.items as (props:{query:string})=>Promise<MentionItem[]>;
+  expect(await items({query:''})).toHaveLength(1);
+  suggestion.render!().onExit?.({} as SuggestionProps<MentionItem>);
+  expect(await items({query:''})).toEqual([]);expect(refresh).toHaveBeenCalledTimes(2);
+ });
+ it('does not offer a stale bootstrap directory if eligibility lookup fails',async()=>{
+  const suggestion=createMentionSuggestion(()=>[{id:'former',label:'Former'}],async()=>{throw new Error('offline');});
+  const items=suggestion.items as (props:{query:string})=>Promise<MentionItem[]>;
+  expect(await items({query:''})).toEqual([]);
+ });
 });

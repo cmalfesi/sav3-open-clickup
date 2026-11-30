@@ -15,6 +15,7 @@ import {
   Heading2,
   Quote,
 } from "lucide-react";
+import {apiGet} from "@/lib/api";
 import { markDraft } from "@/lib/drafts";
 import { cn } from "@/lib/utils";
 import { isRichTextLink, linkifyRichText } from "@/lib/rich-text-links";
@@ -37,6 +38,7 @@ export function RichEditor({
   toolbar = true,
   autoFocus = false,
   mentions,
+  mentionTaskId,
   disabled = false,
 }: {
   content: string;
@@ -47,6 +49,7 @@ export function RichEditor({
   toolbar?: boolean;
   autoFocus?: boolean;
   mentions?: MentionItem[];
+  mentionTaskId?: string;
   disabled?: boolean;
 }) {
   // ref so the mention suggestion (created once) always reads the latest list;
@@ -54,6 +57,8 @@ export function RichEditor({
   const draftId=useId(),dirty=useRef(false),baseline=useRef(content);
   const normalize=(s:string)=>s==='<p></p>'?'':s;
   useEffect(()=>()=>markDraft(draftId,false),[draftId]);
+  const mentionTaskRef = useRef(mentionTaskId);
+  useEffect(() => {mentionTaskRef.current = mentionTaskId;}, [mentionTaskId]);
   const mentionsRef = useRef<MentionItem[]>(mentions ?? []);
   useEffect(() => {
     mentionsRef.current = mentions ?? [];
@@ -77,7 +82,7 @@ export function RichEditor({
         ? [
             Mention.configure({
               HTMLAttributes: { class: "mention" },
-              suggestion: createMentionSuggestion(() => mentionsRef.current),
+              suggestion: createMentionSuggestion(() => mentionsRef.current, mentionTaskId ? () => apiGet<MentionItem[]>(`/api/tasks/${encodeURIComponent(mentionTaskRef.current!)}/mentions`) : undefined),
             }),
           ]
         : []),

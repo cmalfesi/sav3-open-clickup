@@ -49,3 +49,5 @@ that's an ADR.
 | [0030](0030-compact-task-tags.md) | Compact task tags and explicit overflow | Accepted |
 
 | [0031](0031-comment-documents-and-deletion.md) | Comment documents and deletion ownership | Accepted |
+
+- [0032 — Menciones dentro del diálogo](0032-mention-dialog-boundary.md)

@@ -17,6 +17,8 @@ import { changesResponse,recordChanges,changeTargets } from '@/lib/collaboration
 import { createNotifications } from '@/lib/notifications';
 import { updateTask } from '@/lib/tasks';
 import { POST as webComment } from '@/app/api/tasks/[taskId]/comments/route';
+import {GET as mentionDirectory} from '@/app/api/tasks/[taskId]/mentions/route';
+import {teamRoute} from '@/lib/team-service';
 import { GET as inbox } from '@/app/api/notifications/route';
 const require=createRequire(import.meta.url),{Miniflare}=require(require.resolve('miniflare',{paths:[require.resolve('wrangler')]}));
 let mf:InstanceType<typeof Miniflare>,owner:Actor,member:Actor,other:Actor;
@@ -68,4 +70,26 @@ describe('durable changes across requests',()=>{
   expect((await changesResponse(req('/api/changes?list_id=hidden-list'),db,member)).status).toBe(403);
  });
  it('does not record denied or failed MCP writes',async()=>{const db=holder.db!,before=await db.prepare('SELECT count(*) n FROM ChangeEvent').first<{n:number}>();await recordChanges(db,owner,[{taskId:'t',listId:'l'}],Response.json({result:{isError:true}}));expect(await db.prepare('SELECT count(*) n FROM ChangeEvent').first()).toEqual(before);});
+});
+
+
+describe('task mention eligibility',()=>{
+ it('excludes revoked accounts immediately while preserving historical task assignments',async()=>{
+  const db=holder.db!,p=holder.client!;
+  await p.taskAssignee.upsert({where:{taskId_userId:{taskId:'t',userId:'member'}},create:{taskId:'t',userId:'member'},update:{}});
+  const get=()=>withActor(owner,()=>mentionDirectory(req('/api/tasks/t/mentions'),{params:Promise.resolve({taskId:'t'})}));
+  const before=await get();expect(before.headers.get('Cache-Control')).toContain('no-store');
+  expect(await before.json()).toContainEqual({id:'member',label:'member'});
+  const revoked=await teamRoute(req('/api/team/users','PATCH',{userId:'member',enabled:false}),db,owner);expect(revoked!.status).toBe(200);
+  expect(await (await get()).json()).not.toContainEqual({id:'member',label:'member'});
+  expect(await p.taskAssignee.findUnique({where:{taskId_userId:{taskId:'t',userId:'member'}}})).not.toBeNull();
+  await db.prepare("UPDATE AccountAccess SET enabled=1 WHERE userId='member'").run();
+ });
+ it('checks task access and requires authentication, without exposing emails or credentials',async()=>{
+  const denied=await withActor(member,()=>mentionDirectory(req('/api/tasks/hidden/mentions'),{params:Promise.resolve({taskId:'hidden'})}));expect(denied.status).toBe(403);
+  const anonymous=await mentionDirectory(req('/api/tasks/t/mentions'),{params:Promise.resolve({taskId:'t'})});expect(anonymous.status).toBe(401);
+  const response=await withActor(owner,()=>mentionDirectory(req('/api/tasks/elsewhere/mentions'),{params:Promise.resolve({taskId:'elsewhere'})}));
+  const candidates=await response.json() as {id:string;label:string}[];
+  expect(candidates.map(u=>u.id)).toEqual(['owner']);expect(Object.keys(candidates[0]).sort()).toEqual(['id','label']);
+ });
 });

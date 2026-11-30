@@ -59,6 +59,13 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  const plannedChecklist=await web('/api/tasks/'+first.id+'/checklists','POST',{},201) as {id:string};
  const plannedCandidates=await web('/api/tasks/'+first.id+'/checklist-assignees') as {id:string;loginEnabled:boolean}[];
  if(!plannedCandidates.some(u=>u.id===planned.id&&!u.loginEnabled))throw new Error('Inactive checklist candidate missing');
+ const mentionPath='/api/tasks/'+first.id+'/mentions';
+ const mentionResponse=await mf.dispatchFetch('https://site.test'+mentionPath,{headers:native});
+ const mentionCandidates=await mentionResponse.json() as {id:string;label:string}[];
+ if(mentionResponse.status!==200||!mentionResponse.headers.get('Cache-Control')?.includes('no-store')||!mentionCandidates.some(u=>u.id==='qa')||mentionCandidates.some(u=>u.id===planned.id))throw new Error('Mention directory includes an inactive account or is cached');
+ if(Object.keys(mentionCandidates[0]).sort().join(',')!=='id,label')throw new Error('Mention directory leaked account data');
+ const anonymousMentions=await mf.dispatchFetch('https://site.test'+mentionPath);if(anonymousMentions.status!==401)throw new Error('Anonymous mention directory is public');
+
  await web('/api/checklists/'+plannedChecklist.id+'/items','POST',{name:'Planning only',assigneeId:planned.id},201);
  if(await db.prepare('SELECT id FROM Notification WHERE userId=?').bind(planned.id).first())throw new Error('Inactive recipient was notified');
  if(await db.prepare('SELECT id FROM Session WHERE userId=?').bind(planned.id).first())throw new Error('Inactive member received a session');
@@ -69,6 +76,13 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  if(inactiveLogin.status!==401)throw new Error('Inactive user authenticated');
  console.log('User profile/global role editing and inactive task/checklist assignments preserve disabled authentication');
  await db.prepare("INSERT INTO ResourceGrant(userId,resourceType,resourceId,level) VALUES('recovery-user','LIST','l','EDIT')").run();
+ const activeMentions=await web(mentionPath) as {id:string}[];if(!activeMentions.some(u=>u.id==='recovery-user'))throw new Error('Active task reader absent from mentions');
+ await web('/api/team/users','PATCH',{userId:'recovery-user',enabled:false});
+ if((await web(mentionPath) as {id:string}[]).some(u=>u.id==='recovery-user'))throw new Error('Revoked person still appears in mentions');
+ const stillAssigned=await web('/api/tasks/'+first.id) as {assignees:{userId:string}[]};if(!stillAssigned.assignees.some(u=>u.userId===planned.id))throw new Error('Mention filtering removed assignment history');
+ await db.prepare("UPDATE AccountAccess SET enabled=1 WHERE userId='recovery-user'").run();
+ console.log('Fresh task-scoped mentions exclude revoked and planning-only accounts; assignment history retained');
+
  // Comment documents are scoped to their comment; authors and OWNER control deletion.
  const commentRaw='cc'.repeat(32);
  await db.prepare('INSERT INTO Session(id,userId,expiresAt) VALUES(?,?,?)').bind(createHash('sha256').update(commentRaw).digest('hex'),'recovery-user',new Date(Date.now()+3600000).toISOString()).run();

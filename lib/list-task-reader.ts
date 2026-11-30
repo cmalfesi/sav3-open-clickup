@@ -46,10 +46,15 @@ async function readTaskSet(db: D1Database, listId: string, taskId?: string) {
   const values = group((valueRows.results as (Omit<CustomFieldValue,"value"> & {value:string})[]).map(v => ({...v,value:JSON.parse(v.value) as CustomFieldValue["value"]})));
   const comments = new Map((commentRows.results as Count[]).map(c => [c.taskId,c.total]));
   const checklists = new Map((checklistRows.results as Count[]).map(c => [c.taskId,c.total]));
-  const base = tasks.map(t => ({ ...t, status:statuses.get(t.statusId)!, assignees:assignees.get(t.id) ?? [] }));
+  const base = tasks.map(t => ({
+    ...t,
+    status: statuses.get(t.statusId)!,
+    assignees: assignees.get(t.id) ?? [],
+    tags: tags.get(t.id) ?? [],
+  }));
   const children = new Map<string, typeof base>();
   for (const t of base) if (t.parentId) { const rows=children.get(t.parentId) ?? [];rows.push(t);children.set(t.parentId,rows); }
-  const complete: TaskWithRelations[] = base.map(t => ({ ...t, tags:tags.get(t.id) ?? [],
+  const complete: TaskWithRelations[] = base.map(t => ({ ...t,
     customFieldValues:values.get(t.id) ?? [], subtasks:children.get(t.id) ?? [],
     _count:{comments:comments.get(t.id) ?? 0,checklists:checklists.get(t.id) ?? 0,subtasks:children.get(t.id)?.length ?? 0} }));
   return { tasks:complete, dependencies:dependencyRows.results as Pick<TaskDependency,"id"|"blockerId"|"blockedId">[] };
