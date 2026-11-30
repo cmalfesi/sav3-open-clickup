@@ -51,3 +51,5 @@ that's an ADR.
 | [0031](0031-comment-documents-and-deletion.md) | Comment documents and deletion ownership | Accepted |
 
 - [0032 — Menciones dentro del diálogo](0032-mention-dialog-boundary.md)
+
+- [0033 — Progreso importado sin migrar datos](0033-imported-progress-values.md)
