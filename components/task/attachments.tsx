@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Paperclip, Upload, X, FileText, Download, Expand } from "lucide-react";
+import {DRIVE_MIME} from "@/lib/comment-model";
 import { apiSend } from "@/lib/api";
 import type { TaskDetail } from "@/lib/queries";
 
@@ -112,12 +113,13 @@ export function Attachments({
   );
 }
 
-function AttachmentCard({ attachment, onDelete }: { attachment: Attachment; onDelete: () => void }) {
+export function AttachmentCard({ attachment, onDelete }: { attachment: Attachment; onDelete?: () => void }) {
   const [preview,setPreview]=useState(false),[failed,setFailed]=useState(false);
+  const drive=attachment.mime===DRIVE_MIME;
   const internal=attachment.url.startsWith('/api/files/')||attachment.url.startsWith('/restored-files/');
   const url=internal?'/api/files/'+encodeURIComponent(attachment.id):attachment.url;
   const downloadUrl=internal?url+'?download=1':url;
-  const isImage=!failed&&(/^image\/(png|jpeg|gif|webp)$/i.test(attachment.mime)||/\.(png|jpe?g|gif|webp)$/i.test(attachment.name));
+  const isImage=!drive&&!failed&&(/^image\/(png|jpeg|gif|webp)$/i.test(attachment.mime)||/\.(png|jpe?g|gif|webp)$/i.test(attachment.name));
   return <>
     <div className="group relative flex items-center gap-2 rounded-lg border border-cu-border bg-cu-panel p-2">
       {isImage ? <button type="button" onClick={()=>setPreview(true)} aria-label={'Ampliar imagen: '+attachment.name} className="relative shrink-0 overflow-hidden rounded focus-visible:outline-2 focus-visible:outline-cu-purple">
@@ -126,12 +128,12 @@ function AttachmentCard({ attachment, onDelete }: { attachment: Attachment; onDe
         <Expand aria-hidden="true" className="absolute bottom-1 right-1 h-4 w-4 rounded bg-cu-panel text-cu-text"/>
       </button> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-cu-hover-strong"><FileText className="h-5 w-5 text-cu-text-tertiary"/></div>}
       <div className="min-w-0 flex-1">
-        {isImage?<button type="button" onClick={()=>setPreview(true)} className="block w-full truncate text-left text-[12px] font-medium text-cu-text hover:text-cu-purple focus-visible:outline-2 focus-visible:outline-cu-purple" title={attachment.name}>{attachment.name}</button>:<a href={downloadUrl} download={attachment.name} className="block truncate text-[12px] font-medium text-cu-text hover:text-cu-purple" title={attachment.name}>{attachment.name}</a>}
-        <span className="text-[11px] text-cu-text-tertiary">{formatSize(attachment.size)}</span>
+        {isImage?<button type="button" onClick={()=>setPreview(true)} className="block w-full truncate text-left text-[12px] font-medium text-cu-text hover:text-cu-purple focus-visible:outline-2 focus-visible:outline-cu-purple" title={attachment.name}>{attachment.name}</button>:<a href={downloadUrl} download={drive?undefined:attachment.name} target={drive?"_blank":undefined} rel={drive?"noopener noreferrer":undefined} className="block truncate text-[12px] font-medium text-cu-text hover:text-cu-purple" title={attachment.name}>{attachment.name}</a>}
+        <span className="text-[11px] text-cu-text-tertiary">{drive?"Google Drive · requiere acceso al documento":formatSize(attachment.size)}</span>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        <a href={downloadUrl} download={attachment.name} aria-label={'Descargar '+attachment.name} className="rounded p-2 text-cu-text-secondary hover:bg-cu-hover focus-visible:outline-2 focus-visible:outline-cu-purple" title="Descargar original"><Download className="h-4 w-4"/></a>
-        <button type="button" onClick={onDelete} className="rounded p-2 text-cu-text-secondary hover:bg-cu-hover hover:text-cu-urgent focus-visible:outline-2 focus-visible:outline-cu-purple" aria-label={'Eliminar '+attachment.name} title="Eliminar"><X className="h-4 w-4"/></button>
+        {!drive&&<a href={downloadUrl} download={attachment.name} aria-label={'Descargar '+attachment.name} className="rounded p-2 text-cu-text-secondary hover:bg-cu-hover focus-visible:outline-2 focus-visible:outline-cu-purple" title="Descargar original"><Download className="h-4 w-4"/></a>}
+        {onDelete&&<button type="button" onClick={onDelete} className="rounded p-2 text-cu-text-secondary hover:bg-cu-hover hover:text-cu-urgent focus-visible:outline-2 focus-visible:outline-cu-purple" aria-label={'Eliminar '+attachment.name} title="Eliminar"><X className="h-4 w-4"/></button>}
       </div>
     </div>
     <Dialog open={preview} onOpenChange={setPreview}>

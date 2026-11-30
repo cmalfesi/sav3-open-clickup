@@ -41,6 +41,10 @@ import { linkifyRichText } from "@/lib/rich-text-links";
 import { Checklists } from "@/components/task/checklists";
 import { CommentReactions } from "@/components/task/comment-reactions";
 import { TaskMenu } from "@/components/task/save-template";
+import {CommentComposer} from "./comment-composer";
+import {postComment,type CommentDraft} from "@/lib/comment-client";
+import {commentDeleteAllowed} from "@/lib/comment-model";
+import {AttachmentCard} from "./attachments";
 import { Attachments } from "@/components/task/attachments";
 import { TimeTracking } from "@/components/task/time-tracking";
 import { Dependencies } from "@/components/task/dependencies";
@@ -79,7 +83,7 @@ export function TaskModal({
   const update = { mutate: (patch:TaskPatch) => taskUpdate.mutate({taskId,patch}) };
 
   const addComment = useMutation({
-    mutationFn: (body: string) => apiSend(`/api/tasks/${taskId}/comments`, "POST", { body: linkifyRichText(body) }),
+    mutationFn: (draft: CommentDraft) => postComment(taskId,draft),
     onSuccess: invalidate,
   });
 
@@ -210,10 +214,10 @@ export function TaskModal({
                       onChange={invalidate}
                     />
 
-                    <CommentComposer
+                    <CommentComposer key={taskId}
                       user={currentUser}
                       mentions={mentions}
-                      onSubmit={(body) => addComment.mutateAsync(body)}
+                      onSubmit={draft => addComment.mutateAsync(draft)}
                     />
                   </section>
                 </div>
@@ -469,7 +473,7 @@ function ActivityFeed({
       repliesByParent.set(c.parentId, arr);
     }
   }
-  const topLevel = comments.filter((c) => !c.parentId);
+  const topLevel = comments.filter(c=>!c.parentId&&(!c.deletedAt||repliesByParent.has(c.id)));
 
   // merge top-level comments + non-comment activities into one chronological timeline
   const feed = [
@@ -495,6 +499,7 @@ function ActivityFeed({
             currentUserId={currentUserId}
             mentions={mentions}
             onChange={onChange}
+            replyMap={repliesByParent}
           />
         ) : (
           <ActivityLine key={`a-${item.a.id}`} activity={item.a} statusName={statusName} memberName={memberName} />
@@ -504,10 +509,11 @@ function ActivityFeed({
   );
 }
 
-function CommentItem({
+export function CommentItem({
   comment,
   taskId,
   replies = [],
+  replyMap,
   currentUserId,
   mentions,
   onChange,
@@ -515,6 +521,7 @@ function CommentItem({
   comment: TaskDetail["comments"][number];
   taskId?: string;
   replies?: TaskDetail["comments"];
+  replyMap?:Map<string,TaskDetail["comments"]>;
   currentUserId: string;
   mentions: { id: string; label: string }[];
   onChange: () => void;
@@ -522,8 +529,12 @@ function CommentItem({
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
   const [html, setHtml] = useState(comment.body);
-  const [replyHtml, setReplyHtml] = useState("");
+  const [deleteOpen,setDeleteOpen]=useState(false);
+  const {authorization}=useWorkspace();
+  const deleted=!!comment.deletedAt;
+  const canDelete=!deleted&&commentDeleteAllowed(currentUserId,authorization.role,comment.userId);
   const isOwn = comment.user.id === currentUserId;
+  const canEdit=isOwn&&!deleted&&authorization.role!=='GUEST';
 
   const save = useMutation({
     mutationFn: (body: string) => apiSend(`/api/comments/${comment.id}`, "PATCH", { body: linkifyRichText(body) }),
@@ -534,13 +545,12 @@ function CommentItem({
   });
   const del = useMutation({
     mutationFn: () => apiSend(`/api/comments/${comment.id}`, "DELETE"),
-    onSuccess: onChange,
+    onSuccess: ()=>{setDeleteOpen(false);onChange();},
   });
   const reply = useMutation({
-    mutationFn: (body: string) => apiSend(`/api/tasks/${taskId}/comments`, "POST", { body: linkifyRichText(body), parentId: comment.id }),
+    mutationFn: (draft: CommentDraft) => postComment(taskId!,draft,comment.id),
     onSuccess: () => {
       setReplying(false);
-      setReplyHtml("");
       onChange();
     },
   });
@@ -563,9 +573,9 @@ function CommentItem({
               <Check className="h-3 w-3" /> Resolved
             </span>
           )}
-          {isOwn && !editing && (
-            <span className="ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-              <button
+          {!deleted && (canEdit || canDelete) && !editing && (
+            <span className="ml-auto flex items-center gap-0.5">
+              {canEdit&&<button
                 onClick={() => {
                   setHtml(comment.body);
                   setEditing(true);
@@ -574,14 +584,14 @@ function CommentItem({
                 className="rounded p-1 text-cu-text-tertiary hover:bg-cu-hover hover:text-cu-text"
               >
                 <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => del.mutate()}
-                aria-label="Delete comment"
+              </button>}
+              {canDelete&&<button
+                onClick={() => setDeleteOpen(true)}
+                aria-label="Eliminar comentario"
                 className="rounded p-1 text-cu-text-tertiary hover:bg-cu-hover hover:text-cu-urgent"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              </button>}
             </span>
           )}
         </div>
@@ -605,8 +615,8 @@ function CommentItem({
           </div>
         ) : (
           <>
-            <RichText html={comment.body} className="mt-0.5" />
-            <div className="flex items-center gap-2">
+            {deleted?<p className="mt-1 text-sm italic text-cu-text-tertiary">Comentario eliminado</p>:<><RichText html={comment.body} className="mt-0.5"/><div className="mt-2 grid gap-2">{comment.attachments?.map(a=><AttachmentCard key={a.id} attachment={a}/>)}</div></>}
+            {!deleted&&<div className="flex items-center gap-2">
               <CommentReactions
                 commentId={comment.id}
                 reactions={comment.reactions}
@@ -629,14 +639,17 @@ function CommentItem({
                   <Check className="h-3 w-3" /> {comment.resolved ? "Reopen" : "Resolve"}
                 </button>
               )}
-            </div>
+            </div>}
 
             {replies.length > 0 && (
               <div className="mt-2 space-y-3 border-l-2 border-cu-border pl-3">
-                {replies.map((r) => (
+                {replies.filter(r=>!r.deletedAt||replyMap?.has(r.id)).map((r) => (
                   <CommentItem
                     key={r.id}
                     comment={r}
+                    taskId={taskId}
+                    replies={replyMap?.get(r.id)??[]}
+                    replyMap={replyMap}
                     currentUserId={currentUserId}
                     mentions={mentions}
                     onChange={onChange}
@@ -645,69 +658,16 @@ function CommentItem({
               </div>
             )}
 
-            {replying && taskId && (
-              <div className="mt-2 border-l-2 border-cu-border pl-3">
-                <RichEditor content="" placeholder="Write a reply…" mentions={mentions} onChange={setReplyHtml} />
-                <div className="mt-1.5 flex gap-2">
-                  <button
-                    onClick={() => replyHtml && replyHtml !== "<p></p>" && reply.mutate(replyHtml)}
-                    disabled={reply.isPending}
-                    className="rounded bg-cu-purple px-2.5 py-1 text-[12px] font-medium text-white hover:bg-cu-purple-dark disabled:opacity-40"
-                  >
-                    Reply
-                  </button>
-                  <button
-                    onClick={() => setReplying(false)}
-                    className="rounded px-2.5 py-1 text-[12px] text-cu-text-secondary hover:bg-cu-hover"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
+            {replying && taskId && !deleted && <div className="mt-2 border-l-2 border-cu-border pl-3"><CommentComposer mentions={mentions} label="Responder" onCancel={()=>setReplying(false)} onSubmit={draft=>reply.mutateAsync(draft)}/></div>}
+
           </>
         )}
       </div>
+      <Dialog.Root open={deleteOpen} onOpenChange={v=>{if(!del.isPending)setDeleteOpen(v);}}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-[70] bg-black/40"/><Dialog.Content className="fixed left-1/2 top-1/2 z-[80] w-[calc(100%_-_32px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-cu-border bg-cu-panel p-5 text-cu-text shadow-xl"><Dialog.Title className="text-base font-semibold">Eliminar comentario</Dialog.Title><Dialog.Description className="mt-2 text-sm text-cu-text-secondary">Se eliminarán su contenido y sus adjuntos. Las respuestas de otras personas se conservan. No se elimina el archivo original de Google Drive.</Dialog.Description>{del.error&&<p role="alert" className="mt-3 text-sm text-cu-urgent">{del.error.message}</p>}<div className="mt-4 flex justify-end gap-2"><button disabled={del.isPending} onClick={()=>setDeleteOpen(false)} className="rounded border border-cu-border px-3 py-2 text-sm">Cancelar</button><button disabled={del.isPending} onClick={()=>del.mutate()} className="rounded bg-cu-urgent px-3 py-2 text-sm text-white disabled:opacity-50">{del.isPending?'Eliminando…':'Eliminar comentario'}</button></div></Dialog.Content></Dialog.Portal></Dialog.Root>
     </div>
   );
 }
 
-function CommentComposer({
-  user,
-  mentions,
-  onSubmit,
-}: {
-  user: { name: string; color: string; avatarUrl: string | null };
-  mentions: { id: string; label: string }[];
-  onSubmit: (body: string) => Promise<unknown>;
-}) {
-  const [html, setHtml] = useState("");
-  const [resetKey, setResetKey] = useState(0);
-  const empty = !html || html === "<p></p>";
-  const [busy,setBusy]=useState(false),lock=useRef(false);
-  async function submit() {
-    if (empty||lock.current) return;
-    lock.current=true;setBusy(true);
-    try{await onSubmit(html);setHtml("");setResetKey(k=>k+1);}catch{/* Keep the rich-text draft. */}finally{lock.current=false;setBusy(false);}
-  }
-  return (
-    <div className="mt-4 flex gap-2.5">
-      <Avatar user={user} size="lg" />
-      <div className="flex-1">
-        <RichEditor disabled={busy} key={resetKey} content="" placeholder="Write a comment…" mentions={mentions} onChange={setHtml} />
-        <div className="mt-1.5 flex justify-end">
-          <button
-            onClick={submit}
-            disabled={empty||busy}
-            className="rounded bg-cu-purple px-3 py-1 text-[13px] font-medium text-white disabled:opacity-40 hover:bg-cu-purple-dark"
-          >
-            {busy?"Guardando…":"Comentar"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function DetailRow({
   icon,

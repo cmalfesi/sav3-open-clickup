@@ -1,9 +1,10 @@
+import {env} from "cloudflare:workers";
+import {deleteComment,commentInclude} from "@/lib/comments";
 import { actor } from "@/lib/access-context";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/permissions";
-import { userSelect } from "@/lib/queries";
 import { ApiError, readJson, route } from "@/lib/api-helpers";
 import { notifyNewMentions } from "@/lib/notifications";
 import { publish } from "@/lib/events";
@@ -21,6 +22,7 @@ async function load(commentId: string) {
     include: { task: { select: { listId: true } } },
   });
   if (!comment) throw new ApiError(404, "Comment not found");
+  if(comment.deletedAt)throw new ApiError(410,"Este comentario fue eliminado.");
   return comment;
 }
 
@@ -41,7 +43,7 @@ export const PATCH = route(async (req, { params }: Ctx) => {
   const comment = await prisma.comment.update({
     where: { id: commentId },
     data,
-    include: { user: { select: userSelect }, reactions: true },
+    include: commentInclude,
   });
   if(body!==undefined && body!==existing.body) {
     await prisma.activity.create({data:{taskId:existing.taskId,userId:user.id,type:'comment_edited',data:{commentId,source:actor().channel??'web',before:existing.body,after:body}}});
@@ -53,13 +55,6 @@ export const PATCH = route(async (req, { params }: Ctx) => {
 });
 
 export const DELETE = route(async (_req, { params }: Ctx) => {
-  const { commentId } = await params;
-  const { user } = await requireRole("MEMBER");
-  const existing = await load(commentId);
-  if (existing.userId !== user.id) throw new ApiError(403, "You can only delete your own comments");
-
-  await prisma.activity.create({data:{taskId:existing.taskId,userId:user.id,type:'comment_deleted',data:{commentId,source:actor().channel??'web',before:existing.body}}});
-  await prisma.comment.delete({ where: { id: commentId } });
-  publish({ type: "list", listId: existing.task.listId });
-  return NextResponse.json({ ok: true });
+  await requireRole("MEMBER");const {commentId}=await params;
+  return NextResponse.json(await deleteComment(commentId,env.BUCKET));
 });

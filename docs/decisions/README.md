@@ -47,3 +47,5 @@ that's an ADR.
 | [0029](0029-user-profiles-and-inactive-assignment.md) | User profiles and inactive assignment directory | Accepted |
 
 | [0030](0030-compact-task-tags.md) | Compact task tags and explicit overflow | Accepted |
+
+| [0031](0031-comment-documents-and-deletion.md) | Comment documents and deletion ownership | Accepted |

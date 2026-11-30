@@ -32,7 +32,7 @@ export const taskInclude = {
       assignees: { include: { user: { select: userSelect } } },
     },
   },
-  _count: { select: { comments: true, subtasks: true, checklists: true } },
+  _count: { select: { comments: {where:{deletedAt:null}}, subtasks: true, checklists: true } },
 } satisfies Prisma.TaskInclude;
 
 export type TaskWithRelations = Prisma.TaskGetPayload<{ include: typeof taskInclude }>;
@@ -146,7 +146,7 @@ export async function getTaskDetail(taskId: string) {
       parent: {select:{id:true,name:true,listId:true}},
       createdBy: { select: userSelect },
       watchers: { include: { user: { select: userSelect } } },
-      attachments: { orderBy: { createdAt: "desc" } },
+      attachments: { where:{commentId:null}, orderBy: { createdAt: "desc" } },
       timeEntries: {
         orderBy: { startedAt: "desc" },
         include: { user: { select: userSelect } },
@@ -174,6 +174,7 @@ export async function getTaskDetail(taskId: string) {
         include: {
           user: { select: userSelect },
           reactions: true,
+          attachments: {orderBy:{createdAt:"asc"}},
         },
       },
       activities: {

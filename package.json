@@ -1,6 +1,6 @@
 {
   "name": "sav3-open-clickup-lab",
-  "version": "0.12.9",
+  "version": "0.13.0",
   "private": true,
   "engines": {
     "node": ">=22.13.0"

@@ -206,6 +206,7 @@ export const ChecklistItemTable = sqliteTable("ChecklistItem", {
 }, (t) => [index("ChecklistItem_checklistId_index").on(t.checklistId)]);
 
 export const CommentTable = sqliteTable("Comment", {
+  deletedAt: datetime("deletedAt"),
   id: text("id").primaryKey(),
   taskId: text("taskId").notNull().references((): AnySQLiteColumn => TaskTable.id, {onDelete: "cascade"}),
   userId: text("userId").notNull().references((): AnySQLiteColumn => UserTable.id, {onDelete: "cascade"}),
@@ -242,6 +243,7 @@ export const ViewTable = sqliteTable("View", {
 }, (t) => [index("View_listId_index").on(t.listId)]);
 
 export const AttachmentTable = sqliteTable("Attachment", {
+  commentId: text("commentId").references((): AnySQLiteColumn => CommentTable.id, {onDelete: "cascade"}),
   id: text("id").primaryKey(),
   taskId: text("taskId").notNull().references((): AnySQLiteColumn => TaskTable.id, {onDelete: "cascade"}),
   name: text("name").notNull(),
@@ -250,7 +252,7 @@ export const AttachmentTable = sqliteTable("Attachment", {
   mime: text("mime").notNull(),
   uploadedById: text("uploadedById"),
   createdAt: datetime("createdAt").notNull().default(sql`CURRENT_TIMESTAMP`)
-}, (t) => [index("Attachment_taskId_index").on(t.taskId)]);
+}, (t) => [index("Attachment_taskId_index").on(t.taskId), index("Attachment_commentId_index").on(t.commentId)]);
 
 export const TimeEntryTable = sqliteTable("TimeEntry", {
   id: text("id").primaryKey(),
