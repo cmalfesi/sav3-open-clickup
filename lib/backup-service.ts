@@ -7,7 +7,7 @@ type Row=Record<string,string|number|null>;
 export type Backup={format:'sav3-workspace';schema:1;createdAt:string;tables:Record<string,Row[]>;checksums:Record<string,string>;files:{key:string;mime:string;data:string;checksum:string}[]};
 const hash=(s:string|Uint8Array)=>createHash('sha256').update(s).digest('hex');
 function fileRecords(tables:Backup['tables']){
- const records=tables.Attachment.filter(a=>{if(a.mime!==DRIVE_MIME)return true;try{googleDriveUrl(String(a.url));return false;}catch{throw new AccessError(400,'Enlace de Drive inválido.');}}).map(a=>({id:String(a.id),url:String(a.url),name:String(a.name),mime:String(a.mime)}));
+ const records=tables.Attachment.filter(a=>{if(a.mime!==DRIVE_MIME||String(a.url).startsWith('/api/files/')||String(a.url).startsWith('/restored-files/'))return true;try{googleDriveUrl(String(a.url));return false;}catch{throw new AccessError(400,'Enlace de Drive inválido.');}}).map(a=>({id:String(a.id),url:String(a.url),name:String(a.name),mime:String(a.mime)}));
  for(const w of tables.Workspace){const match=String(w.avatarUrl??'').match(/^\/api\/workspace\/branding\/logo\/([a-f0-9-]{36})$/);if(match)records.push({id:'workspace-brand/'+w.id+'/'+match[1],url:'/api/files/workspace-logo',name:'Logo del espacio',mime:'application/octet-stream'});}
  for(const u of tables.User)if(String(u.avatarUrl??'').startsWith('/api/avatar/'))records.push({id:'avatar_'+u.id,url:'/api/files/avatar',name:'Avatar',mime:'application/octet-stream'});
  return records;
@@ -45,7 +45,7 @@ export async function restoreBackup(db:D1Database,b:Backup,bucket?:R2Bucket){
  if(name==='Comment'){const ordered:Row[]=[],left=[...rows],known=new Set<string>();while(left.length){const i=left.findIndex(r=>!r.parentId||known.has(String(r.parentId)));if(i<0)throw new AccessError(400,'Comentarios inválidos.');const r=left.splice(i,1)[0];ordered.push(r);known.add(String(r.id));}rows=ordered;}
  const allowed=new Set((await db.prepare(`PRAGMA table_info("${name}")`).all<{name:string}>()).results.map(c=>c.name));
  if(name==='StageTransition')writes.push(db.prepare('DELETE FROM StageTransition'));
- for(const original of rows){const row={...original};if(name==='AccountAccess')row.enabled=0;if(name==='AutomationRule'||name==='ReportSchedule')row.enabled=0;if(name==='Reminder'){row.cancelled=1;row.deliveredAt=null;}if(name==='Attachment'&&row.mime!==DRIVE_MIME)row.url='/api/files/'+row.id;
+ for(const original of rows){const row={...original};if(name==='AccountAccess')row.enabled=0;if(name==='AutomationRule'||name==='ReportSchedule')row.enabled=0;if(name==='Reminder'){row.cancelled=1;row.deliveredAt=null;}if(name==='Attachment'&&(row.mime!==DRIVE_MIME||!String(row.url).startsWith('https://')))row.url='/api/files/'+row.id;
  const keys=Object.keys(row);if(keys.some(k=>!allowed.has(k)))throw new AccessError(400,'Columna inválida en '+name);
  writes.push(db.prepare(`INSERT INTO "${name}"(${keys.map(k=>'"'+k+'"').join(',')}) VALUES(${keys.map(()=>'?').join(',')})`).bind(...keys.map(k=>row[k])));}
  if(name==='Task'){writes.push(db.prepare('DELETE FROM StageTransition'));writes.push(db.prepare('DELETE FROM CustomFieldValue'));}

@@ -115,7 +115,7 @@ export function Attachments({
 
 export function AttachmentCard({ attachment, onDelete }: { attachment: Attachment; onDelete?: () => void }) {
   const [preview,setPreview]=useState(false),[failed,setFailed]=useState(false);
-  const drive=attachment.mime===DRIVE_MIME;
+  const drive=attachment.mime===DRIVE_MIME&&attachment.url.startsWith('https://');
   const internal=attachment.url.startsWith('/api/files/')||attachment.url.startsWith('/restored-files/');
   const url=internal?'/api/files/'+encodeURIComponent(attachment.id):attachment.url;
   const downloadUrl=internal?url+'?download=1':url;

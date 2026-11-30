@@ -78,9 +78,10 @@ describe('comment documents and deletion',()=>{
   const current=await holder.client!.comment.count({where:{taskId:'t',deletedAt:null}});
   await withActor(actor('owner','OWNER'),async()=>expect((await getListData('l'))?.tasks.find(t=>t.id==='t')?._count.comments).toBe(current));
   await withActor(actor(),()=>createComment('t','Backup',null,{drive:[{name:'Google doc',url:'https://docs.google.com/spreadsheets/d/sheet_123/edit'}]}));
-  const backup=await makeBackup(holder.db!,bucket);expect(validateBackup(backup).tables.Attachment.some(a=>a.mime===DRIVE_MIME&&String(a.url).startsWith('https://'))).toBe(true);
+  const localPointer=await withActor(actor(),()=>createComment('t','Local pointer',null,{bucket,files:[new File(['local original'],'Local.gdoc',{type:DRIVE_MIME})]}));
+  const backup=await makeBackup(holder.db!,bucket);expect(backup.files.some(f=>f.key===localPointer.attachments[0].id)).toBe(true);expect(validateBackup(backup).tables.Attachment.some(a=>a.mime===DRIVE_MIME&&String(a.url).startsWith('https://'))).toBe(true);
   const target:D1Database=await mf.getD1Database('RESTORED');await migrate(target);await restoreBackup(target,backup,await mf.getR2Bucket('RESTORED_FILES'));
-  expect((await target.prepare('SELECT url FROM Attachment WHERE mime=?').bind(DRIVE_MIME).all<{url:string}>()).results.every(a=>a.url.startsWith('https://'))).toBe(true);
+  expect((await target.prepare("SELECT url FROM Attachment WHERE mime=? AND name='Google doc'").bind(DRIVE_MIME).all<{url:string}>()).results.every(a=>a.url.startsWith('https://'))).toBe(true);
  });
  it('accepts Google document/file URLs and rejects misleading hosts, redirects and folders',()=>{
   expect(googleDriveUrl('https://drive.google.com/open?id=ABC_123')).toContain('id=ABC_123');

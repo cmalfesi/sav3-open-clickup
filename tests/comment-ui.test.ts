@@ -6,6 +6,8 @@ import {WorkspaceProvider} from '@/components/workspace-context';
 import type {Bootstrap} from '@/lib/hooks';
 import type {TaskDetail} from '@/lib/queries';
 import {CommentItem} from '@/components/task/task-modal';
+import {AttachmentCard} from '@/components/task/attachments';
+import {DRIVE_MIME} from '@/lib/comment-model';
 import {postComment} from '@/lib/comment-client';
 vi.mock('@/lib/rich-text-links',async original=>({...await original<typeof import('@/lib/rich-text-links')>(),linkifyRichText:(html:string)=>html}));
 const comment={id:'c',taskId:'t',userId:'author',user:{id:'author',name:'Author',color:'#000000',avatarUrl:null},body:'Original',createdAt:new Date('2026-11-30T12:00:00Z'),deletedAt:null,resolved:false,attachments:[],reactions:[]} as unknown as TaskDetail['comments'][number];
@@ -27,6 +29,8 @@ describe('comment controls and transport',()=>{
  });
  it('does not render the deleted content or deletion controls on tombstones',()=>{
   const html=render('author','MEMBER',{...comment,deletedAt:new Date()} as typeof comment);expect(html).toContain('Comentario eliminado');expect(html).not.toContain('Original');expect(html).not.toContain('aria-label="Eliminar comentario"');
+  const localFile={id:'file',name:'Local.gdoc',mime:DRIVE_MIME,url:'/api/files/file',size:12} as TaskDetail['attachments'][number];
+  const card=renderToStaticMarkup(createElement(AttachmentCard,{attachment:localFile}));expect(card).toContain('Descargar Local.gdoc');expect(card).not.toContain('Google Drive · requiere acceso');
  });
  it('sends files and Drive metadata together in one multipart request without setting its boundary manually',async()=>{
   const fetcher=vi.fn().mockResolvedValue(Response.json({id:'comment'}));vi.stubGlobal('fetch',fetcher);
