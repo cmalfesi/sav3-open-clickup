@@ -443,4 +443,4 @@ ajeno no recibe ese permiso. Se mantiene el acceso privado de los archivos y el
 login actual. Ver [notas](docs/RELEASE-0.13.0.md) y
 [ADR 0031](docs/decisions/0031-comment-documents-and-deletion.md).
 
-Las menciones con @ muestran solo cuentas habilitadas con acceso a la tarea. El listado admite scroll, clic, flechas y Enter dentro del modal; Escape cierra primero las sugerencias. Ver [0.13.2](docs/RELEASE-0.13.2.md).
+Las menciones con @ muestran las cuentas habilitadas e indican quién no tiene acceso a la tarea; mencionarlo no comparte contenido ni le concede permisos. El listado admite scroll, clic, flechas y Enter dentro del modal; Escape cierra primero las sugerencias. Ver [0.13.4](docs/RELEASE-0.13.4.md).
