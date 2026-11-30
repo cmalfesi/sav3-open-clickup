@@ -30,6 +30,7 @@ export const taskInclude = {
     include: {
       status: true,
       assignees: { include: { user: { select: userSelect } } },
+      tags: { include: { tag: true } },
     },
   },
   _count: { select: { comments: {where:{deletedAt:null}}, subtasks: true, checklists: true } },

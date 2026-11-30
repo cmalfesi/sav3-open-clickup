@@ -34,6 +34,7 @@ import { AssigneeControl } from "@/components/menus/assignee-control";
 import { DateControl } from "@/components/menus/date-control";
 import { RecurrenceControl } from "@/components/menus/recurrence-control";
 import { CustomFieldControl } from "@/components/views/custom-field-control";
+import { TaskTagSummary } from "@/components/views/task-tag-summary";
 import { Avatar } from "@/components/ui/avatar";
 import { TagControl } from "@/components/menus/tag-control";
 import { RichEditor, RichText } from "@/components/ui/rich-editor";
@@ -68,7 +69,7 @@ export function TaskModal({
   const dependenciesRef=useRef<HTMLElement>(null),fieldsRef=useRef<HTMLDivElement>(null);
   function reveal(section:HTMLElement|null){section?.scrollIntoView({block:'start'});section?.focus({preventScroll:true});}
   const { currentUser, workspace } = useWorkspace();
-  const mentions = workspace.members.map((m) => ({ id: m.user.id, label: m.user.name }));
+  const mentions = workspace.members.filter(m=>m.user.loginEnabled).map((m) => ({ id: m.user.id, label: m.user.name }));
   const { data: task, isLoading, isError } = useQuery({
     queryKey: ["task", taskId],
     queryFn: ({signal}) => apiGet<TaskDetail>(`/api/tasks/${taskId}`,signal),
@@ -157,6 +158,7 @@ export function TaskModal({
                       content={task.description ?? ""}
                       placeholder="Add a description…"
                       mentions={mentions}
+                      mentionTaskId={taskId}
                       onBlur={(description) => taskUpdate.mutateAsync({taskId,patch:{description}})}
                     />
                   </div>
@@ -175,6 +177,7 @@ export function TaskModal({
                           <StatusCircle status={sub.status} size={14}/><span className="min-w-0 flex-1 truncate text-[13px]">{sub.name}</span>
                           <span className="ml-auto flex -space-x-1.5">{sub.assignees.map(a=><Avatar key={a.userId} user={a.user} size="sm" ring/>)}</span>
                         </button>
+                        <TaskTagSummary tags={sub.tags ?? []}/>
                         <button type="button" aria-label={`Eliminar subtarea ${sub.name}`} title="Eliminar subtarea" disabled={deleteSubtask.isPending} onClick={()=>deleteSubtask.mutate(sub.id)} className="rounded p-2 text-cu-text-tertiary hover:bg-cu-hover hover:text-cu-urgent disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-cu-purple"><Trash2 className="h-3.5 w-3.5"/></button>
                       </div>)}
                       <SubtaskComposer key={taskId} onSubmit={name=>addSubtask.mutateAsync(name)} />
@@ -217,6 +220,7 @@ export function TaskModal({
                     <CommentComposer key={taskId}
                       user={currentUser}
                       mentions={mentions}
+                      mentionTaskId={taskId}
                       onSubmit={draft => addComment.mutateAsync(draft)}
                     />
                   </section>
@@ -597,7 +601,7 @@ export function CommentItem({
         </div>
         {editing ? (
           <div className="mt-1">
-            <RichEditor content={comment.body} mentions={mentions} onChange={setHtml} />
+            <RichEditor content={comment.body} mentions={mentions} mentionTaskId={taskId} onChange={setHtml} />
             <div className="mt-1.5 flex gap-2">
               <button
                 onClick={() => html && html !== "<p></p>" && save.mutate(html)}
@@ -658,7 +662,7 @@ export function CommentItem({
               </div>
             )}
 
-            {replying && taskId && !deleted && <div className="mt-2 border-l-2 border-cu-border pl-3"><CommentComposer mentions={mentions} label="Responder" onCancel={()=>setReplying(false)} onSubmit={draft=>reply.mutateAsync(draft)}/></div>}
+            {replying && taskId && !deleted && <div className="mt-2 border-l-2 border-cu-border pl-3"><CommentComposer mentions={mentions} mentionTaskId={taskId} label="Responder" onCancel={()=>setReplying(false)} onSubmit={draft=>reply.mutateAsync(draft)}/></div>}
 
           </>
         )}

@@ -8,7 +8,8 @@ import type {Bootstrap} from '@/lib/hooks';
 import type {ListData} from '@/lib/queries';
 vi.mock('@/components/views/personal-view',()=>({useGroupCollapsed:()=>[false,()=>{}],useTaskExpanded:()=>[true,()=>{}],useColumnWidths:()=>({widths:{},setWidth:()=>{}})}));
 const status={id:'open',listId:'l',name:'Open',type:'NOT_STARTED',color:'#87909e',position:0,wipLimit:null};
-const sub={id:'child',listId:'l',parentId:'parent',name:'Child meeting',statusId:'open',status,assignees:[]};
+const sub={id:'child',listId:'l',parentId:'parent',name:'Child meeting',statusId:'open',status,assignees:[],
+ tags:[{taskId:'child',tagId:'kr',tag:{id:'kr',name:'KR1.1',color:'#5f55ee',spaceId:'s'}}]};
 const task={id:'parent',listId:'l',parentId:null,name:'Weekly meeting',statusId:'open',status,assignees:[],tags:[],priority:null,dueDate:null,customFieldValues:[],subtasks:[sub],_count:{subtasks:1,comments:0,checklists:0}};
 function render(role:'MEMBER'|'GUEST'){
  const client=new QueryClient();
@@ -25,5 +26,8 @@ describe('expanded subtask list',()=>{
  });
  it('does not expose the new subtask composer to read-only guests',()=>{
   const html=render('GUEST');expect(html).toContain('Child meeting');expect(html).not.toContain('Add Subtask');
+ });
+ it('shows the stored tag alongside the expanded subtask title',()=>{
+  expect(render('MEMBER')).toMatch(/Child meeting<\/span>.*aria-label="Ver la etiqueta de la tarea".*KR1\.1/);
  });
 });
