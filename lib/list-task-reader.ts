@@ -32,7 +32,7 @@ async function readTaskSet(db: D1Database, listId: string, taskId?: string) {
     db.prepare(`SELECT a.taskId,a.userId,u.name,u.email,u.color,u.avatarUrl FROM TaskAssignee a JOIN Task t ON t.id=a.taskId JOIN User u ON u.id=a.userId WHERE ${scope} AND ${active}`).bind(...params),
     db.prepare(`SELECT a.taskId,a.tagId,g.spaceId,g.name,g.color FROM TaskTag a JOIN Task t ON t.id=a.taskId JOIN Tag g ON g.id=a.tagId WHERE ${scope} AND ${active}`).bind(...params),
     db.prepare(`SELECT v.* FROM CustomFieldValue v JOIN Task t ON t.id=v.taskId WHERE ${scope} AND ${active}`).bind(...params),
-    db.prepare(`SELECT c.taskId,count(*) total FROM Comment c JOIN Task t ON t.id=c.taskId WHERE ${scope} AND ${active} GROUP BY c.taskId`).bind(...params),
+    db.prepare(`SELECT c.taskId,count(*) total FROM Comment c JOIN Task t ON t.id=c.taskId WHERE c.deletedAt IS NULL AND ${scope} AND ${active} GROUP BY c.taskId`).bind(...params),
     db.prepare(`SELECT c.taskId,count(*) total FROM Checklist c JOIN Task t ON t.id=c.taskId WHERE ${scope} AND ${active} GROUP BY c.taskId`).bind(...params),
     taskId ? db.prepare("SELECT id,blockerId,blockedId FROM TaskDependency WHERE 0") : db.prepare("SELECT d.id,d.blockerId,d.blockedId FROM TaskDependency d JOIN Task a ON a.id=d.blockerId JOIN Task b ON b.id=d.blockedId WHERE a.listId=? AND b.listId=? AND a.parentId IS NULL AND b.parentId IS NULL AND a.archived=0 AND b.archived=0").bind(listId,listId),
   ];

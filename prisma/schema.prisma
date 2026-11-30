@@ -412,6 +412,8 @@ model Comment {
   userId    String
   body      String // rich text (HTML)
   parentId  String? // threaded reply
+  deletedAt DateTime?
+  attachments Attachment[]
   resolved  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -479,6 +481,8 @@ model View {
 
 model Attachment {
   id           String   @id @default(cuid())
+  commentId    String?
+  comment      Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
   taskId       String
   name         String
   url          String
@@ -490,6 +494,7 @@ model Attachment {
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId])
+  @@index([commentId])
 }
 
 // ----------------------------------------------------------------------------

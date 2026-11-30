@@ -17,8 +17,9 @@ export const POST = route(async (req, { params }: Ctx) => {
 
   const comment = await prisma.comment.findUnique({
     where: { id: commentId },
-    select: { task: { select: { listId: true } } },
+    select: { deletedAt:true, task: { select: { listId: true } } },
   });
+  if(comment?.deletedAt)throw new ApiError(410,"Este comentario fue eliminado.");
   if (!comment) throw new ApiError(404, "Comment not found");
 
   const existing = await prisma.commentReaction.findUnique({

@@ -4,6 +4,7 @@ import { beforeAll,afterAll,describe,it,expect,vi } from 'vitest';
 import { PrismaD1 } from '@prisma/adapter-d1';
 import { PrismaClient } from '@/lib/generated/prisma/client';
 import { withActor,type Actor } from '@/lib/access-context';
+vi.mock('cloudflare:workers',()=>({env:{}}));
 const holder=vi.hoisted(()=>({db:null as D1Database|null,client:null as PrismaClient|null}));
 vi.mock('@/lib/generated/prisma/internal/query_compiler_fast_bg.wasm?module',async()=>({default:new WebAssembly.Module((await import('node:fs')).readFileSync('lib/generated/prisma/internal/query_compiler_fast_bg.wasm'))}));
 vi.mock('@/lib/db',()=>({getD1:()=>holder.db!,prisma:new Proxy({},{get:(_,key)=>Reflect.get(holder.client!,key)})}));

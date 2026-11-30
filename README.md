@@ -428,3 +428,17 @@ filas. Los colores específicos se conservan; el gris genérico de las etiquetas
 importadas usa una paleta de presentación estable sin cambiar sus datos.
 Ver [notas de versión](docs/RELEASE-0.12.9.md) y
 [ADR 0030](docs/decisions/0030-compact-task-tags.md).
+
+
+### 0.13.0 — Adjuntos y eliminación de comentarios
+
+El clip del editor permite **Subir archivo** o pegar un enlace de **Google Drive**,
+también al responder. Los documentos se vinculan al comentario al enviarlo; se
+puede enviar solo un documento. Hasta 10 adjuntos y 25 MB de archivos en total.
+Drive conserva sus permisos y no requiere configurar OAuth para esta modalidad.
+
+El creador y el superadmin OWNER pueden **Eliminar comentario**, con confirmación.
+Se retiran su contenido y adjuntos, conservando las respuestas ajenas. Un ADMIN
+ajeno no recibe ese permiso. Se mantiene el acceso privado de los archivos y el
+login actual. Ver [notas](docs/RELEASE-0.13.0.md) y
+[ADR 0031](docs/decisions/0031-comment-documents-and-deletion.md).

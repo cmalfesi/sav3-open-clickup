@@ -69,6 +69,29 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  if(inactiveLogin.status!==401)throw new Error('Inactive user authenticated');
  console.log('User profile/global role editing and inactive task/checklist assignments preserve disabled authentication');
  await db.prepare("INSERT INTO ResourceGrant(userId,resourceType,resourceId,level) VALUES('recovery-user','LIST','l','EDIT')").run();
+ // Comment documents are scoped to their comment; authors and OWNER control deletion.
+ const commentRaw='cc'.repeat(32);
+ await db.prepare('INSERT INTO Session(id,userId,expiresAt) VALUES(?,?,?)').bind(createHash('sha256').update(commentRaw).digest('hex'),'recovery-user',new Date(Date.now()+3600000).toISOString()).run();
+ const commentHeaders={Cookie:'cu_session='+commentRaw,Origin:'https://site.test'};
+ // Use the actual cookie name instead of assuming a display/login name.
+ const {cookieName:commentCookieName}=await import('../lib/session-policy');commentHeaders.Cookie=commentCookieName(new Request('https://site.test'))+'='+commentRaw;
+ const commentData={body:'Documentos del comentario',requestId:crypto.randomUUID(),drive:[{name:'Plan de Drive',url:'https://docs.google.com/document/d/smoke_123/edit'}]};
+ async function sendComment(){const form=new FormData();form.set('data',JSON.stringify(commentData));form.append('files',new File([png],'Documento original.png',{type:'image/png'}));const req=new Request('https://site.test',{method:'POST',body:form});return mf.dispatchFetch('https://site.test/api/tasks/'+first.id+'/comments',{method:'POST',headers:{...commentHeaders,'Content-Type':req.headers.get('Content-Type')!},body:new Uint8Array(await req.arrayBuffer())});}
+ const posted=await sendComment();if(posted.status!==201)throw new Error('Comment upload '+posted.status+' '+await posted.text());
+ const postedComment=await posted.json() as {id:string;attachments:{id:string;mime:string}[]};if(postedComment.attachments.length!==2)throw new Error('Comment documents absent');
+ const repeated=await sendComment();if(repeated.status!==201||(await repeated.json() as {id:string}).id!==postedComment.id)throw new Error('Multipart retry duplicated comment');
+ const commentFile=postedComment.attachments.find(a=>a.mime==='image/png')!;
+ const commentDownload=await mf.dispatchFetch('https://site.test/api/files/'+commentFile.id+'?download=1',{headers:commentHeaders});if(commentDownload.status!==200||!commentDownload.headers.get('Content-Disposition')?.includes('.png')||!Buffer.from(await commentDownload.arrayBuffer()).equals(Buffer.from(png)))throw new Error('Comment download changed the original');
+ const commentAnon=await mf.dispatchFetch('https://site.test/api/files/'+commentFile.id);if(commentAnon.status!==401)throw new Error('Comment file is public');
+ const ownerReply=await web('/api/tasks/'+first.id+'/comments','POST',{body:'Respuesta que debe conservarse',parentId:postedComment.id},201) as {id:string};
+ const forbiddenDelete=await mf.dispatchFetch('https://site.test/api/comments/'+ownerReply.id,{method:'DELETE',headers:commentHeaders});if(forbiddenDelete.status!==403)throw new Error('Author deleted another author comment');
+ const removed=await mf.dispatchFetch('https://site.test/api/comments/'+postedComment.id,{method:'DELETE',headers:commentHeaders});if(removed.status!==200)throw new Error('Author could not delete own comment');
+ const goneFile=await mf.dispatchFetch('https://site.test/api/files/'+commentFile.id,{headers:commentHeaders});if(goneFile.status!==404)throw new Error('Deleted comment file still accessible');
+ const afterDeletion=await web('/api/tasks/'+first.id) as {comments:{id:string;body:string;deletedAt:string|null}[]};
+ if(!afterDeletion.comments.some(c=>c.id===postedComment.id&&c.deletedAt&&c.body==='')||!afterDeletion.comments.some(c=>c.id===ownerReply.id&&!c.deletedAt))throw new Error('Comment deletion erased replies');
+ const another=await mf.dispatchFetch('https://site.test/api/tasks/'+first.id+'/comments',{method:'POST',headers:{...commentHeaders,'Content-Type':'application/json'},body:JSON.stringify({drive:[{name:'Only Drive',url:'https://drive.google.com/file/d/only_drive/view'}]})});if(another.status!==201)throw new Error('Attachment-only comment failed');
+ await web('/api/comments/'+(await another.json() as {id:string}).id,'DELETE');
+ console.log('Compiled comment upload/Drive, idempotent retry, named original download, author/OWNER deletion, preserved replies and private files passed');
  const cl=await web('/api/tasks/'+first.id+'/checklists','POST',{},201) as {id:string};
  const ci=await web('/api/checklists/'+cl.id+'/items','POST',{name:'Assigned checklist item',assigneeId:'recovery-user'},201) as {id:string;assignee:{id:string}};
  if(ci.assignee?.id!=='recovery-user')throw new Error('Checklist assignee missing');

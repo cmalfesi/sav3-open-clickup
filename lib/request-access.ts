@@ -178,7 +178,7 @@ export async function authorizeResourceRequest(req: Request, db: D1Database, a: 
         const r = await row(sql[kind], id);
         if (!r)
             throw new AccessError(404, 'Recurso no encontrado.');
-        assert('TASK', r.taskId, kind === 'comments' && mutating ? 'COMMENT' : mutating ? 'EDIT' : 'VIEW');
+        assert('TASK', r.taskId, kind === 'comments' && req.method==='DELETE' ? 'VIEW' : kind === 'comments' && mutating ? 'COMMENT' : mutating ? 'EDIT' : 'VIEW');
     }
     if (mutating) {
         if (typeof body.parentId === 'string' && kind === 'tasks' && action === 'comments') {
