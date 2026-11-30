@@ -46,8 +46,8 @@ export async function updateChecklistItem(itemId:string,input:z.infer<typeof che
   return saved;
 }
 
-/** Inactive workspace members can receive planning assignments without gaining access. */
-export async function checklistAssignees(taskId:string){
+/** Shared directory: account state and task access are independent. */
+async function taskPeople(taskId:string){
  const a=actor();a.access.assert('TASK',taskId);
  const [members,grants,policies]=await getD1().batch([
   getD1().prepare('SELECT u.id,u.name,u.email,u.color,u.avatarUrl,m.role,coalesce(a.enabled,0) enabled,coalesce(a.scopeAll,0) scopeAll FROM User u LEFT JOIN AccountAccess a ON a.userId=u.id JOIN WorkspaceMember m ON m.userId=u.id AND m.workspaceId=? ORDER BY u.name,u.id').bind(a.workspaceId),
@@ -56,7 +56,13 @@ export async function checklistAssignees(taskId:string){
  ]);
  const resources=(['SPACE','LIST','TASK','DASHBOARD'] as const).flatMap(type=>a.access.resources(type));
  const restricted=(policies.results as {resourceType:string;resourceId:string}[]).map(p=>`${p.resourceType}:${p.resourceId}`);
- return (members.results as (import('./queries').UserLite&{role:Role;scopeAll:number;enabled:number})[])
-  .filter(u=>!u.enabled||new Access(u.role,!!u.scopeAll,resources,(grants.results as (Grant&{userId:string})[]).filter(g=>g.userId===u.id),restricted).can('TASK',taskId))
-  .map(({id,name,email,color,avatarUrl,enabled})=>({id,name,email,color,avatarUrl,loginEnabled:!!enabled}));
+ return (members.results as (import('./queries').UserLite&{role:Role;scopeAll:number;enabled:number})[]).map(user=>({...user,canReadTask:new Access(user.role,!!user.scopeAll,resources,(grants.results as (Grant&{userId:string})[]).filter(g=>g.userId===user.id),restricted).can('TASK',taskId)}));
+}
+/** Inactive workspace members can receive planning assignments without gaining access. */
+export async function checklistAssignees(taskId:string){
+ return (await taskPeople(taskId)).filter(user=>!user.enabled||user.canReadTask).map(({id,name,email,color,avatarUrl,enabled})=>({id,name,email,color,avatarUrl,loginEnabled:!!enabled}));
+}
+/** Mentioning someone never grants access; notification delivery checks task access separately. */
+export async function taskMentionCandidates(taskId:string){
+ return (await taskPeople(taskId)).filter(user=>!!user.enabled).map(({id,name,canReadTask})=>({id,label:name,canReadTask}));
 }

@@ -21,3 +21,11 @@ que valida candidatos de checklist, filtrando loginEnabled. La consulta devuelve
 solo ID y nombre y no se cachea entre aperturas. No se altera el directorio de
 asignaciones ni el contenido ya guardado. No se convierten referencias entre
 corchetes en etiquetas: los títulos son contenido del usuario.
+
+## Revisión 0.13.4
+
+La elegibilidad original por lectura era demasiado restrictiva: un miembro activo
+podía quedar fuera del selector. Desde 0.13.4 se incluyen todas las cuentas
+habilitadas y se devuelve canReadTask para informar la falta de acceso. El
+solicitante debe poder leer la tarea; el destinatario no gana acceso por una
+mención y las notificaciones mantienen su validación de lectura independiente.

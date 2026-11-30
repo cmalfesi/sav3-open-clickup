@@ -1,6 +1,6 @@
 import {exitSuggestion,SuggestionPluginKey,type SuggestionOptions} from "@tiptap/suggestion";
 
-export type MentionItem = { id: string; label: string };
+export type MentionItem = { id: string; label: string; canReadTask?: boolean };
 
 /** Keep the popup inside the active dialog's focus and scroll boundary. */
 export function createMentionSuggestion(
@@ -51,7 +51,11 @@ export function createMentionSuggestion(
           button.type = "button";
           button.tabIndex = -1;
           button.id = id + "-" + i;
-          button.textContent = item.label;
+          const label = document.createElement('span');label.textContent = item.label;button.appendChild(label);
+          if(item.canReadTask===false){
+            const hint=document.createElement('span');hint.textContent='Sin acceso a esta tarea';hint.className='block text-xs text-cu-text-secondary';button.appendChild(hint);
+            button.title='Podés mencionarlo, pero no recibirá una notificación ni podrá abrir la tarea hasta que un administrador le dé acceso.';
+          }
           button.className = "cu-mention-item";
           button.setAttribute("role", "option");
           button.onmousedown = event => event.preventDefault(); // Retain the editor selection.

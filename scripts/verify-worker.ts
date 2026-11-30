@@ -63,7 +63,8 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  const mentionResponse=await mf.dispatchFetch('https://site.test'+mentionPath,{headers:native});
  const mentionCandidates=await mentionResponse.json() as {id:string;label:string}[];
  if(mentionResponse.status!==200||!mentionResponse.headers.get('Cache-Control')?.includes('no-store')||!mentionCandidates.some(u=>u.id==='qa')||mentionCandidates.some(u=>u.id===planned.id))throw new Error('Mention directory includes an inactive account or is cached');
- if(Object.keys(mentionCandidates[0]).sort().join(',')!=='id,label')throw new Error('Mention directory leaked account data');
+ if(Object.keys(mentionCandidates[0]).sort().join(',')!=='canReadTask,id,label')throw new Error('Mention directory leaked account data');
+ const nonReaderMention=mentionCandidates.find(u=>u.id==='recovery-user') as {id:string;canReadTask:boolean}|undefined;if(!nonReaderMention||nonReaderMention.canReadTask)throw new Error('Active member without task access is absent or incorrectly marked');
  const anonymousMentions=await mf.dispatchFetch('https://site.test'+mentionPath);if(anonymousMentions.status!==401)throw new Error('Anonymous mention directory is public');
 
  await web('/api/checklists/'+plannedChecklist.id+'/items','POST',{name:'Planning only',assigneeId:planned.id},201);

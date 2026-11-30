@@ -79,9 +79,9 @@ describe('task mention eligibility',()=>{
   await p.taskAssignee.upsert({where:{taskId_userId:{taskId:'t',userId:'member'}},create:{taskId:'t',userId:'member'},update:{}});
   const get=()=>withActor(owner,()=>mentionDirectory(req('/api/tasks/t/mentions'),{params:Promise.resolve({taskId:'t'})}));
   const before=await get();expect(before.headers.get('Cache-Control')).toContain('no-store');
-  expect(await before.json()).toContainEqual({id:'member',label:'member'});
+  expect(await before.json()).toContainEqual({id:'member',label:'member',canReadTask:true});
   const revoked=await teamRoute(req('/api/team/users','PATCH',{userId:'member',enabled:false}),db,owner);expect(revoked!.status).toBe(200);
-  expect(await (await get()).json()).not.toContainEqual({id:'member',label:'member'});
+  expect((await (await get()).json() as {id:string}[]).some(user=>user.id==='member')).toBe(false);
   expect(await p.taskAssignee.findUnique({where:{taskId_userId:{taskId:'t',userId:'member'}}})).not.toBeNull();
   await db.prepare("UPDATE AccountAccess SET enabled=1 WHERE userId='member'").run();
  });
@@ -89,7 +89,12 @@ describe('task mention eligibility',()=>{
   const denied=await withActor(member,()=>mentionDirectory(req('/api/tasks/hidden/mentions'),{params:Promise.resolve({taskId:'hidden'})}));expect(denied.status).toBe(403);
   const anonymous=await mentionDirectory(req('/api/tasks/t/mentions'),{params:Promise.resolve({taskId:'t'})});expect(anonymous.status).toBe(401);
   const response=await withActor(owner,()=>mentionDirectory(req('/api/tasks/elsewhere/mentions'),{params:Promise.resolve({taskId:'elsewhere'})}));
-  const candidates=await response.json() as {id:string;label:string}[];
-  expect(candidates.map(u=>u.id)).toEqual(['owner']);expect(Object.keys(candidates[0]).sort()).toEqual(['id','label']);
+  const candidates=await response.json() as {id:string;label:string;canReadTask:boolean}[];
+  expect(candidates.find(user=>user.id==='member')).toEqual({id:'member',label:'member',canReadTask:false});
+  expect(candidates.find(user=>user.id==='owner')?.canReadTask).toBe(true);
+  expect(Object.keys(candidates[0]).sort()).toEqual(['canReadTask','id','label']);
+  const before=await holder.client!.notification.count();
+  await withActor(owner,()=>createNotifications({recipientIds:['member'],actorId:'owner',taskId:'elsewhere',type:'mention',body:'Private'}));
+  expect(await holder.client!.notification.count()).toBe(before);
  });
 });
