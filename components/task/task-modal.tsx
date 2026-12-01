@@ -186,7 +186,7 @@ export function TaskModal({
 
                   <Checklists key={taskId} taskId={taskId} listId={listId} checklists={task.checklists} />
 
-                  <Attachments taskId={taskId} attachments={task.attachments} onChange={invalidate} />
+                  <Attachments key={taskId} taskId={taskId} attachments={task.attachments} onChange={invalidate} />
 
                   <TimeTracking
                     taskId={taskId}
