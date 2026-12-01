@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Paperclip, Upload, X, FileText, Download, Expand } from "lucide-react";
 import {DRIVE_MIME} from "@/lib/comment-model";
-import { apiSend } from "@/lib/api";
+import { apiSend, mutationSource } from "@/lib/api";
 import type { TaskDetail } from "@/lib/queries";
 
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
@@ -27,29 +27,35 @@ export function Attachments({
   onChange: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadLock = useRef(false);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
 
   const upload = useMutation({
-    mutationFn: async (files: FileList | File[]) => {
-      for (const file of Array.from(files)) {
+    mutationFn: async (files: File[]) => {
+      for (const [index, file] of files.entries()) {
+        setProgress(`Subiendo ${index + 1}/${files.length}: ${file.name}`);
         const form = new FormData();
         form.append("file", file);
         const res = await fetch(`/api/tasks/${taskId}/attachments`, {
           method: "POST",
+          headers: { "X-SAV3-Client": mutationSource() },
           body: form,
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({})) as {error?:string};
-          throw new Error(data.error ?? "Upload failed");
+          throw new Error(`${file.name}: ${data.error ?? "No pudimos subir el archivo. Volvé a intentar."}`);
         }
+        onChange();
       }
     },
-    onSuccess: () => {
-      setError(null);
-      onChange();
-    },
+    onSuccess: () => setError(null),
     onError: (e: Error) => setError(e.message),
+    onSettled: () => {
+      uploadLock.current = false;
+      setProgress(null);
+    },
   });
 
   const remove = useMutation({
@@ -57,8 +63,12 @@ export function Attachments({
     onSuccess: onChange,
   });
 
-  function handleFiles(files: FileList | File[]) {
-    if (files.length && !upload.isPending) upload.mutate(files);
+  function handleFiles(files: File[]) {
+    if (!files.length || uploadLock.current) return;
+    uploadLock.current = true;
+    setError(null);
+    setProgress(`Subiendo 1/${files.length}: ${files[0].name}`);
+    upload.mutate(files);
   }
 
   return (
@@ -77,7 +87,6 @@ export function Attachments({
       )}
 
       <div
-        onClick={() => !upload.isPending && inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
@@ -86,29 +95,40 @@ export function Attachments({
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
-          handleFiles(e.dataTransfer.files);
+          handleFiles(Array.from(e.dataTransfer.files));
         }}
-        className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed py-4 text-[13px] transition-colors ${
+        className={`rounded-lg border border-dashed text-[13px] transition-colors ${
           dragOver
             ? "border-cu-purple bg-cu-purple-light/40 text-cu-purple"
             : "border-cu-border text-cu-text-tertiary hover:border-cu-purple/60 hover:text-cu-text-secondary"
         }`}
       >
-        <Upload className="h-4 w-4" />
-        {upload.isPending ? "Uploading…" : "Drop files or click to upload"}
+        <button
+          type="button"
+          disabled={upload.isPending}
+          aria-label="Adjuntar archivos a la tarea"
+          onClick={() => !uploadLock.current && inputRef.current?.click()}
+          className="flex w-full flex-col items-center justify-center gap-1 rounded-lg py-4 focus-visible:outline-2 focus-visible:outline-cu-purple disabled:cursor-wait"
+        >
+          <Upload className="h-4 w-4" />
+          <span role="status" aria-live="polite">{progress ?? "Drop files or click to upload"}</span>
+        </button>
         <input
           ref={inputRef}
           type="file"
+          aria-label="Seleccionar archivos para la tarea"
           disabled={upload.isPending}
           multiple
           className="hidden"
           onChange={(e) => {
-            if (e.target.files) handleFiles(e.target.files);
-            e.target.value = "";
+            // FileList is live: capture files before resetting the picker.
+            const files = Array.from(e.currentTarget.files ?? []);
+            e.currentTarget.value = "";
+            handleFiles(files);
           }}
         />
       </div>
-      {error && <p className="mt-1.5 text-[12px] text-cu-urgent">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-[12px] text-cu-urgent">{error}</p>}
     </section>
   );
 }

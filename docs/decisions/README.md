@@ -53,3 +53,5 @@ that's an ADR.
 - [0032 — Menciones dentro del diálogo](0032-mention-dialog-boundary.md)
 
 - [0033 — Progreso importado sin migrar datos](0033-imported-progress-values.md)
+
+- [0034 — Capturar los archivos antes de iniciar la subida](0034-snapshot-file-input-before-mutation.md)
