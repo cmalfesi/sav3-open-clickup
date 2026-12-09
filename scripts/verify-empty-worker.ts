@@ -3,12 +3,14 @@ import {readFileSync,readdirSync} from "node:fs";
 import {resolve} from "node:path";
 const require=createRequire(import.meta.url);
 const {Miniflare}=require(require.resolve("miniflare",{paths:[require.resolve("wrangler")]}));
-const mf=new Miniflare({modules:readdirSync("dist/server",{recursive:true}).filter(f=>String(f).endsWith(".js")||String(f).endsWith(".wasm")).sort((a,b)=>a==="index.js"?-1:b==="index.js"?1:String(a).localeCompare(String(b))).map(f=>({type:String(f).endsWith(".wasm")?"CompiledWasm":"ESModule",path:resolve("dist/server",String(f))})),modulesRoot:resolve("dist/server"),compatibilityDate:"2026-05-15",compatibilityFlags:["nodejs_compat"],d1Databases:{DB:"clean-smoke"},r2Buckets:["BUCKET"],bindings:{CLICKUP_BOOTSTRAP_OWNER_ENROLL:"1",CLICKUP_BOOTSTRAP_OWNER_EMAIL:"clean@example.test"},serviceBindings:{ASSETS:()=>new Response("Not found",{status:404})}});
+const mf=new Miniflare({modules:readdirSync("dist/server",{recursive:true}).filter(f=>String(f).endsWith(".js")||String(f).endsWith(".wasm")).sort((a,b)=>a==="index.js"?-1:b==="index.js"?1:String(a).localeCompare(String(b))).map(f=>({type:String(f).endsWith(".wasm")?"CompiledWasm":"ESModule",path:resolve("dist/server",String(f))})),modulesRoot:resolve("dist/server"),compatibilityDate:"2026-05-15",compatibilityFlags:["nodejs_compat"],d1Databases:{DB:"clean-smoke"},r2Buckets:["BUCKET"],bindings:{CLICKUP_BOOTSTRAP_OWNER_ENROLL:"1",CLICKUP_BOOTSTRAP_OWNER_EMAIL:"clean@example.test",CLICKUP_BOOTSTRAP_OWNER_ID:"retained-alkan-subject"},serviceBindings:{ASSETS:()=>new Response("Not found",{status:404})}});
 try {
  const db=await mf.getD1Database("DB");
  for(const file of readdirSync("drizzle").filter(f=>f.endsWith(".sql")).sort())for(const sql of readFileSync("drizzle/"+file,"utf8").split("--> statement-breakpoint"))if(sql.trim())await db.prepare(sql).run();
  const count=async(table:string)=>(await db.prepare(`SELECT count(*) count FROM ${table}`).first() as {count:number}).count;
  const native={"oai-authenticated-user-id":"clean-owner","oai-authenticated-user-email":"clean@example.test",Origin:"https://site.test"};
+ const diagnosis=await mf.dispatchFetch("https://site.test/api/auth/owner-status");const flags=await diagnosis.json() as Record<string,unknown>;
+ if(diagnosis.status!==200||flags.subjectPinned!==false||flags.staleSubjectIgnored!==true||!Object.values(flags).every(v=>typeof v==='boolean'))throw new Error("Retained owner subject diagnostics failed");
  for(const headers of [{},{...native,"oai-authenticated-user-id":"stranger","oai-authenticated-user-email":"stranger@example.test"},{...native,"oai-authenticated-user-email":"wrong@example.test"}]){
   const r=await mf.dispatchFetch("https://site.test/api/bootstrap",{headers});if(r.status!==401)throw new Error("Unexpected bootstrap access "+r.status);
  }

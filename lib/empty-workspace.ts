@@ -7,10 +7,32 @@ export type BootstrapEnvironment = {
   CLICKUP_BOOTSTRAP_OWNER_ENROLL?: string;
 };
 
+/** Boolean-only diagnostics: never return account addresses, IDs or secrets. */
+export function ownerEnrollmentStatus(request: Request, env: BootstrapEnvironment) {
+  const enrollmentEnabled = env.CLICKUP_BOOTSTRAP_OWNER_ENROLL === "1";
+  const email = env.CLICKUP_BOOTSTRAP_OWNER_EMAIL?.trim().toLowerCase();
+  const nativeEmail = request.headers.get("oai-authenticated-user-email")?.trim().toLowerCase();
+  return {
+    emptyInstance: instance.initialization === "empty",
+    ownerEmailConfigured: !!email,
+    enrollmentEnabled,
+    subjectPinned: !enrollmentEnabled && !!env.CLICKUP_BOOTSTRAP_OWNER_ID,
+    storedSubjectConfigured: !!env.CLICKUP_BOOTSTRAP_OWNER_ID,
+    staleSubjectIgnored: enrollmentEnabled && !!env.CLICKUP_BOOTSTRAP_OWNER_ID,
+    nativeIdentityPresent: !!request.headers.get("oai-authenticated-user-id") && !!nativeEmail,
+    accountMatches: !!email && nativeEmail === email,
+    processEmailConfigured: !!process.env.CLICKUP_BOOTSTRAP_OWNER_EMAIL,
+    processEnrollmentEnabled: process.env.CLICKUP_BOOTSTRAP_OWNER_ENROLL === "1",
+  };
+}
+
 /** Sites verifies identity headers. Only the configured owner can initialize. */
 export async function initializeEmptyWorkspace(db: D1Database, request: Request, env: BootstrapEnvironment) {
   if (instance.initialization !== "empty") return;
-  const pinnedOwner = env.CLICKUP_BOOTSTRAP_OWNER_ID;
+  const enrollmentEnabled = env.CLICKUP_BOOTSTRAP_OWNER_ENROLL === "1";
+  // An explicit enrollment mode must not be blocked by an undeleted provider
+  // binding from another Site. A completed enrollment remains immutable below.
+  const pinnedOwner = enrollmentEnabled ? undefined : env.CLICKUP_BOOTSTRAP_OWNER_ID;
   const visitorId = request.headers.get("oai-authenticated-user-id");
   const email = env.CLICKUP_BOOTSTRAP_OWNER_EMAIL?.trim().toLowerCase();
   if (!visitorId || !email ||
@@ -19,7 +41,7 @@ export async function initializeEmptyWorkspace(db: D1Database, request: Request,
   // Enrollment is explicitly allowlisted for that account, never the first
   // arbitrary visitor. Persist this Site's subject as the continuing identity;
   // do not use the contact email to replace an already enrolled owner.
-  if (pinnedOwner ? visitorId !== pinnedOwner : env.CLICKUP_BOOTSTRAP_OWNER_ENROLL !== "1") return;
+  if (pinnedOwner ? visitorId !== pinnedOwner : !enrollmentEnabled) return;
   const owner = pinnedOwner ?? visitorId;
   const state = await db.prepare("SELECT ownerKey,complete FROM RestoreState WHERE id=?")
     .bind(initializationStateId).first<{ownerKey:string;complete:number}>();

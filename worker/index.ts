@@ -1,4 +1,4 @@
-import { initializeEmptyWorkspace } from '../lib/empty-workspace';
+import { initializeEmptyWorkspace, ownerEnrollmentStatus } from '../lib/empty-workspace';
 import {presenceRoute} from '../lib/presence-service';
 import {workflowRoute} from "../lib/workflow-route";
 import {runScheduledWork} from "../lib/automation-service";
@@ -39,6 +39,11 @@ const worker = {
       return env.ASSETS?.fetch(request) ?? new Response("Not found", { status: 404 });
     }
     if (!env.DB) return privateResponse(Response.json({error:"Espacio no disponible."},{status:503}));
+    if (url.pathname === '/api/auth/owner-status') {
+      return privateResponse(request.method === 'GET' || request.method === 'HEAD'
+        ? Response.json(ownerEnrollmentStatus(request, env))
+        : new Response(null, {status:405}));
+    }
     await initializeEmptyWorkspace(env.DB, request, env);
     const loaded = await loadActor(env.DB, request);
     const isMcp=url.pathname==='/mcp'||url.pathname==='/api/integrations/mcp';

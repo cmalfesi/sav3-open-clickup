@@ -59,3 +59,5 @@ that's an ADR.
 - [0035 — Independent empty instances](0035-independent-empty-instances.md)
 
 - [0036 — Site-scoped owner enrollment](0036-site-scoped-owner-enrollment.md)
+
+- [0037 — Explicit owner enrollment mode](0037-explicit-owner-enrollment-mode.md)

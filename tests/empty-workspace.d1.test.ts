@@ -3,12 +3,14 @@ import { createRequire } from "node:module";
 import { readFileSync, readdirSync } from "node:fs";
 vi.mock("@/lib/instance", () => ({ instance: {name:"Clean workspace",initialization:"empty"}, workspaceId:"90132980889",initializationStateId:"backup-2026-10-30" }));
 import { instance } from "@/lib/instance";
-import { initializeEmptyWorkspace } from "@/lib/empty-workspace";
+import { initializeEmptyWorkspace, ownerEnrollmentStatus } from "@/lib/empty-workspace";
 import { loadActor } from "@/lib/team-service";
 const require = createRequire(import.meta.url);
 const {Miniflare} = require(require.resolve("miniflare",{paths:[require.resolve("wrangler")]}));
 let mf: InstanceType<typeof Miniflare>, db: D1Database;
-const env={CLICKUP_BOOTSTRAP_OWNER_ENROLL:"1",CLICKUP_BOOTSTRAP_OWNER_EMAIL:"owner@example.test"};
+// Match production: the provider can retain the old binding after its deletion
+// from Sites settings. Explicit enrollment must ignore this unrelated subject.
+const env={CLICKUP_BOOTSTRAP_OWNER_ENROLL:"1",CLICKUP_BOOTSTRAP_OWNER_EMAIL:"owner@example.test",CLICKUP_BOOTSTRAP_OWNER_ID:"old-alkan-subject"};
 const request=(id="verified-owner",email="owner@example.test") => new Request("https://site.test/api/bootstrap",{headers:{"oai-authenticated-user-id":id,"oai-authenticated-user-email":email}});
 beforeAll(async()=>{
   mf=new Miniflare({modules:true,script:"export default {fetch(){return new Response('ok')}}",compatibilityDate:"2026-05-15",d1Databases:{DB:"empty-instance"}});
@@ -17,6 +19,14 @@ beforeAll(async()=>{
 });
 afterAll(async()=>{await mf?.dispose();});
 describe("empty instance initialization",()=>{
+  it("reports only boolean configuration flags and identifies a retained subject",()=>{
+    const status=ownerEnrollmentStatus(request(),env);
+    expect(status).toMatchObject({enrollmentEnabled:true,subjectPinned:false,storedSubjectConfigured:true,staleSubjectIgnored:true});
+    expect(Object.values(status).every(v=>typeof v==='boolean')).toBe(true);
+    expect(JSON.stringify(status)).not.toContain('owner@example.test');
+    expect(JSON.stringify(status)).not.toContain('old-alkan-subject');
+    expect(ownerEnrollmentStatus(request(),{...env,CLICKUP_BOOTSTRAP_OWNER_ENROLL:'0'}).subjectPinned).toBe(true);
+  });
   it("does not let the first anonymous or unrelated visitor become owner",async()=>{
     for(const req of [new Request("https://site.test/"),request("stranger","stranger@example.test"),request("verified-owner","wrong@example.test")]) await initializeEmptyWorkspace(db,req,env);
     await initializeEmptyWorkspace(db,request(),{});
@@ -44,7 +54,7 @@ describe("empty instance initialization",()=>{
   });
   it("refuses to take over an existing workspace or overwrite a completed owner",async()=>{
     await db.prepare("UPDATE RestoreState SET ownerKey='other'").run();
-    await expect(initializeEmptyWorkspace(db,request(),{...env,CLICKUP_BOOTSTRAP_OWNER_ID:"verified-owner"})).rejects.toThrow("revisión");
+    await expect(initializeEmptyWorkspace(db,request(),{...env,CLICKUP_BOOTSTRAP_OWNER_ENROLL:"0",CLICKUP_BOOTSTRAP_OWNER_ID:"verified-owner"})).rejects.toThrow("revisión");
     await db.prepare("DELETE FROM RestoreState").run();
     await expect(initializeEmptyWorkspace(db,request(),env)).rejects.toThrow("existente");
     expect((await db.prepare("SELECT count(*) count FROM User").first<{count:number}>())?.count).toBe(1);
