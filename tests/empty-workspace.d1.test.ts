@@ -8,7 +8,7 @@ import { loadActor } from "@/lib/team-service";
 const require = createRequire(import.meta.url);
 const {Miniflare} = require(require.resolve("miniflare",{paths:[require.resolve("wrangler")]}));
 let mf: InstanceType<typeof Miniflare>, db: D1Database;
-const env={CLICKUP_BOOTSTRAP_OWNER_PRIVATE:"1",CLICKUP_BOOTSTRAP_OWNER_EMAIL:"owner@example.test"};
+const env={CLICKUP_BOOTSTRAP_OWNER_ENROLL:"1",CLICKUP_BOOTSTRAP_OWNER_EMAIL:"owner@example.test"};
 const request=(id="verified-owner",email="owner@example.test") => new Request("https://site.test/api/bootstrap",{headers:{"oai-authenticated-user-id":id,"oai-authenticated-user-email":email}});
 beforeAll(async()=>{
   mf=new Miniflare({modules:true,script:"export default {fetch(){return new Response('ok')}}",compatibilityDate:"2026-05-15",d1Databases:{DB:"empty-instance"}});
