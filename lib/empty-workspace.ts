@@ -3,19 +3,29 @@ import { instance, workspaceId, initializationStateId } from "./instance";
 export type BootstrapEnvironment = {
   CLICKUP_BOOTSTRAP_OWNER_ID?: string;
   CLICKUP_BOOTSTRAP_OWNER_EMAIL?: string;
+  // Explicit one-time enrollment for the configured native account email.
+  CLICKUP_BOOTSTRAP_OWNER_ENROLL?: string;
 };
 
 /** Sites verifies identity headers. Only the configured owner can initialize. */
 export async function initializeEmptyWorkspace(db: D1Database, request: Request, env: BootstrapEnvironment) {
   if (instance.initialization !== "empty") return;
-  const owner = env.CLICKUP_BOOTSTRAP_OWNER_ID;
+  const pinnedOwner = env.CLICKUP_BOOTSTRAP_OWNER_ID;
+  const visitorId = request.headers.get("oai-authenticated-user-id");
   const email = env.CLICKUP_BOOTSTRAP_OWNER_EMAIL?.trim().toLowerCase();
-  if (!owner || !email || request.headers.get("oai-authenticated-user-id") !== owner ||
+  if (!visitorId || !email ||
       request.headers.get("oai-authenticated-user-email")?.trim().toLowerCase() !== email) return;
+  // Sites authenticates the native identity and supplies its account email.
+  // Enrollment is explicitly allowlisted for that account, never the first
+  // arbitrary visitor. Persist this Site's subject as the continuing identity;
+  // do not use the contact email to replace an already enrolled owner.
+  if (pinnedOwner ? visitorId !== pinnedOwner : env.CLICKUP_BOOTSTRAP_OWNER_ENROLL !== "1") return;
+  const owner = pinnedOwner ?? visitorId;
   const state = await db.prepare("SELECT ownerKey,complete FROM RestoreState WHERE id=?")
     .bind(initializationStateId).first<{ownerKey:string;complete:number}>();
   if (state) {
-    if (state.ownerKey !== owner || state.complete !== 1) throw new Error("La instancia requiere revisión del propietario.");
+    if (!state.ownerKey || state.complete !== 1 || (pinnedOwner && state.ownerKey !== pinnedOwner)) throw new Error("La instancia requiere revisión del propietario.");
+    // Enrollment is one-time. A new subject never replaces the stored owner.
     return;
   }
   const occupied = await db.prepare("SELECT id FROM Workspace LIMIT 1").first();
