@@ -40,6 +40,8 @@ export function RichEditor({
   mentions,
   mentionTaskId,
   disabled = false,
+  scrollable = false,
+  ariaLabel = "Editor de texto",
 }: {
   content: string;
   onChange?: (html: string) => void;
@@ -51,6 +53,8 @@ export function RichEditor({
   mentions?: MentionItem[];
   mentionTaskId?: string;
   disabled?: boolean;
+  scrollable?: boolean;
+  ariaLabel?: string;
 }) {
   // ref so the mention suggestion (created once) always reads the latest list;
   // synced in an effect — the suggestion only reads it when the user types "@".
@@ -92,7 +96,7 @@ export function RichEditor({
     editable: !disabled,
     autofocus: autoFocus,
     editorProps: {
-      attributes: { class: cn("rich min-h-[60px] px-3 py-2 outline-none", className) },
+      attributes: { class: cn("rich min-h-[60px] px-3 py-2 outline-none", className), role: "textbox", "aria-multiline": "true", "aria-label": ariaLabel },
       handleDOMEvents: {
         click: (_view, event) => openEditorLink(event),
         keydown: (_view, event) => event.key === "Enter" && openEditorLink(event),
@@ -130,7 +134,7 @@ export function RichEditor({
   return (
     <div className="rounded-lg border border-cu-border focus-within:border-cu-purple">
       {toolbar && !disabled && <Toolbar editor={editor} />}
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} className={scrollable ? "max-h-[min(28rem,50dvh)] overflow-y-auto overscroll-contain [scrollbar-gutter:stable]" : undefined} />
     </div>
   );
 }
@@ -138,34 +142,34 @@ export function RichEditor({
 function Toolbar({ editor }: { editor: Editor }) {
   const btn = (active: boolean) =>
     cn(
-      "flex h-7 w-7 items-center justify-center rounded hover:bg-cu-hover",
+      "flex h-7 w-7 items-center justify-center rounded hover:bg-cu-hover focus-visible:outline-2 focus-visible:outline-cu-purple",
       active ? "bg-cu-purple-light text-cu-purple-dark" : "text-cu-text-secondary",
     );
   return (
-    <div className="flex items-center gap-0.5 border-b border-cu-border px-1.5 py-1">
-      <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={btn(editor.isActive("bold"))}>
+    <div role="group" aria-label="Formato del texto" className="flex flex-wrap items-center gap-0.5 border-b border-cu-border px-1.5 py-1">
+      <button type="button" aria-label="Negrita" title="Negrita" aria-pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()} className={btn(editor.isActive("bold"))}>
         <Bold className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={btn(editor.isActive("italic"))}>
+      <button type="button" aria-label="Cursiva" title="Cursiva" aria-pressed={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()} className={btn(editor.isActive("italic"))}>
         <Italic className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={() => editor.chain().focus().toggleStrike().run()} className={btn(editor.isActive("strike"))}>
+      <button type="button" aria-label="Tachado" title="Tachado" aria-pressed={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()} className={btn(editor.isActive("strike"))}>
         <Strikethrough className="h-3.5 w-3.5" />
       </button>
       <span className="mx-1 h-4 w-px bg-cu-border" />
-      <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={btn(editor.isActive("heading", { level: 2 }))}>
+      <button type="button" aria-label="Título 2" title="Título 2" aria-pressed={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={btn(editor.isActive("heading", { level: 2 }))}>
         <Heading2 className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className={btn(editor.isActive("bulletList"))}>
+      <button type="button" aria-label="Lista con viñetas" title="Lista con viñetas" aria-pressed={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()} className={btn(editor.isActive("bulletList"))}>
         <List className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} className={btn(editor.isActive("orderedList"))}>
+      <button type="button" aria-label="Lista numerada" title="Lista numerada" aria-pressed={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()} className={btn(editor.isActive("orderedList"))}>
         <ListOrdered className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()} className={btn(editor.isActive("blockquote"))}>
+      <button type="button" aria-label="Cita" title="Cita" aria-pressed={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()} className={btn(editor.isActive("blockquote"))}>
         <Quote className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={() => editor.chain().focus().toggleCodeBlock().run()} className={btn(editor.isActive("codeBlock"))}>
+      <button type="button" aria-label="Bloque de código" title="Bloque de código" aria-pressed={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()} className={btn(editor.isActive("codeBlock"))}>
         <Code className="h-3.5 w-3.5" />
       </button>
     </div>

@@ -156,6 +156,8 @@ export function TaskModal({
                     </div>
                     <RichEditor
                       content={task.description ?? ""}
+                      scrollable
+                      ariaLabel="Descripción de la tarea"
                       placeholder="Add a description…"
                       mentions={mentions}
                       mentionTaskId={taskId}

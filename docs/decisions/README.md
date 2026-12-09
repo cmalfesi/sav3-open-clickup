@@ -61,3 +61,5 @@ that's an ADR.
 - [0036 — Site-scoped owner enrollment](0036-site-scoped-owner-enrollment.md)
 
 - [0037 — Explicit owner enrollment mode](0037-explicit-owner-enrollment-mode.md)
+
+- [0038 — Scrollable task descriptions](0038-scrollable-task-description.md)
