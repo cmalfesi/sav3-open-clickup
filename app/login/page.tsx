@@ -1,4 +1,5 @@
 import {AccountAccessOptions} from "@/components/account-access-options";
+import { instance } from "@/lib/instance";
 import { LoginForm } from "@/components/account-forms";
 import {safeAppReturnTo} from '@/lib/task-links';
 export default async function Login({searchParams}:{searchParams?:Promise<{return_to?:string|string[]}>}={}) {
@@ -6,7 +7,7 @@ export default async function Login({searchParams}:{searchParams?:Promise<{retur
   return (
     <main className="flex min-h-screen items-center justify-center bg-cu-sidebar px-5 py-12">
       <section aria-labelledby="login-title" className="w-full max-w-md rounded-xl border border-cu-border bg-cu-panel p-8 shadow-sm">
-        <p className="text-sm font-semibold tracking-wide text-cu-purple">SAV3 · Open ClickUp</p>
+        <p className="text-sm font-semibold tracking-wide text-cu-purple">{instance.name}</p>
         <h1 id="login-title" className="mt-5 text-2xl font-semibold text-cu-text">El espacio de trabajo del equipo</h1>
         <p className="mt-3 text-sm leading-6 text-cu-text-secondary">Ingresá con una cuenta autorizada para consultar tus tareas y colaborar con el equipo.</p>
         <LoginForm /><AccountAccessOptions/>

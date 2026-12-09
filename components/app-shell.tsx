@@ -112,10 +112,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="text-[14px] font-semibold">Open ClickUp</span>
+            <span className="text-[14px] font-semibold">{data.workspace.name}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-cu-border bg-cu-purple-light px-4 py-2 text-[12px] text-cu-text">
-            <span>SAV3 · Espacio del equipo · {({OWNER:"Propietario",ADMIN:"Administrador",MEMBER:"Miembro",GUEST:"Invitado · solo lectura"} as Record<string,string>)[data.authorization.role]}</span>
+            <span>{data.workspace.name} · {({OWNER:"Propietario",ADMIN:"Administrador",MEMBER:"Miembro",GUEST:"Invitado · solo lectura"} as Record<string,string>)[data.authorization.role]}</span>
             <span role="status" aria-live="polite">{pendingWrites > 0 ? "Guardando…" : ""}</span>
             <span className="ml-auto shrink-0 whitespace-nowrap font-medium tabular-nums">Versión {version}</span>
           </div>

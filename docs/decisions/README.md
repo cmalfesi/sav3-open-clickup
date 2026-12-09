@@ -55,3 +55,5 @@ that's an ADR.
 - [0033 — Progreso importado sin migrar datos](0033-imported-progress-values.md)
 
 - [0034 — Capturar los archivos antes de iniciar la subida](0034-snapshot-file-input-before-mutation.md)
+
+- [0035 — Independent empty instances](0035-independent-empty-instances.md)
