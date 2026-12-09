@@ -57,3 +57,5 @@ that's an ADR.
 - [0034 — Capturar los archivos antes de iniciar la subida](0034-snapshot-file-input-before-mutation.md)
 
 - [0035 — Independent empty instances](0035-independent-empty-instances.md)
+
+- [0036 — Site-scoped owner enrollment](0036-site-scoped-owner-enrollment.md)
