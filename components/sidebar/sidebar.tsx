@@ -206,7 +206,7 @@ function UserSwitcher() {
           sideOffset={6}
           className="z-50 min-w-[220px] rounded-lg border border-cu-border bg-cu-panel p-1 shadow-lg"
         >
-          <div className="px-2 py-1.5 text-xs text-cu-text-secondary">Cuenta de SAV3</div>
+          <div className="px-2 py-1.5 text-xs text-cu-text-secondary">Mi cuenta</div>
           <DropdownMenu.Separator className="my-1 h-px bg-cu-border" />
           <DropdownMenu.Item
             onSelect={() => setProfileOpen(true)}

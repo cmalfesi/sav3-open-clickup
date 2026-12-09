@@ -1,3 +1,4 @@
+import { initializeEmptyWorkspace } from '../lib/empty-workspace';
 import {presenceRoute} from '../lib/presence-service';
 import {workflowRoute} from "../lib/workflow-route";
 import {runScheduledWork} from "../lib/automation-service";
@@ -38,6 +39,7 @@ const worker = {
       return env.ASSETS?.fetch(request) ?? new Response("Not found", { status: 404 });
     }
     if (!env.DB) return privateResponse(Response.json({error:"Espacio no disponible."},{status:503}));
+    await initializeEmptyWorkspace(env.DB, request, env);
     const loaded = await loadActor(env.DB, request);
     const isMcp=url.pathname==='/mcp'||url.pathname==='/api/integrations/mcp';
     const actor=loaded?{...loaded,channel:(isMcp?'mcp':loaded.kind==='token'?'api':'web') as 'mcp'|'api'|'web'}:null;

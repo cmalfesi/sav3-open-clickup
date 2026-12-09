@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { instance } from "@/lib/instance";
 
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "SAV3 · Open ClickUp Lab",
-  description: "Prueba privada de gestión SAV3 con copia del respaldo de ClickUp.",
+  title: instance.name,
+  description: "Gestión de tareas, proyectos y paneles del equipo.",
   icons: {
     icon: [
       { url: "/sav3-clickup-amber.svg", type: "image/svg+xml", sizes: "any" },
