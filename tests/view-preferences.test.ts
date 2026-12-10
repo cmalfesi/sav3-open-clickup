@@ -8,6 +8,12 @@ describe('personal view state',()=>{
   for(const width of [-1,63,1601,Infinity,1.5,'600',null])expect(preferencePatchSchema.safeParse({views:{v:{columnWidths:{name:width}}}}).success).toBe(false);
  });
  it('merges toggles without clearing other groups, preserves explicit expansion and seeds legacy settings',()=>{const merged=mergePreferencePatch({views:{v:{collapsedGroups:{'status:backlog':true},expandedTasks:{parent:true}}}},{views:{v:{collapsedGroups:{'status:backlog':false,'priority:HIGH':true}}}});expect(merged.views.v).toEqual({collapsedGroups:{'status:backlog':false,'priority:HIGH':true},expandedTasks:{parent:true}});expect(viewStateFromConfig({groupBy:'priority'}).groupBy).toBe('priority');expect(preferencePatchSchema.safeParse({userId:'someone',views:{}}).success).toBe(false);});
+ it('validates and merges column visibility and creator filters without changing other presentation',()=>{
+  const merged=mergePreferencePatch({views:{v:{hiddenColumns:{createdBy:false,priority:true},columnWidths:{createdBy:220}}}},{views:{v:{hiddenColumns:{priority:false}}}});
+  expect(merged.views.v).toEqual({hiddenColumns:{createdBy:false,priority:false},columnWidths:{createdBy:220}});
+  expect(preferencePatchSchema.parse({views:{v:{viewState:{filters:{priorities:[],assignees:[],tags:[],createdBy:['u'],noCreator:true},sort:{field:null,dir:'asc'},groupBy:'status'}}}}).views.v.viewState?.filters.createdBy).toEqual(['u']);
+  expect(preferencePatchSchema.safeParse({views:{v:{hiddenColumns:{createdBy:'false'}}}}).success).toBe(false);
+ });
  it('serializes rapid writes across views and journals the latest state until acknowledged',async()=>{
   const sent:PreferencePatch[]=[],journals:PreferencePatch[]=[];let release:()=>void=()=>{};
   const q=new ViewPreferenceQueue({views:{}},async p=>{sent.push(p);if(sent.length===1)await new Promise<void>(r=>release=r);},p=>journals.push(p));

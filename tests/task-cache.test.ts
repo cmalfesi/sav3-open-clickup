@@ -9,7 +9,7 @@ const open={id:"open",listId:"l",name:"Open",color:"#000",type:"NOT_STARTED",pos
 const done={...open,id:"done",name:"Done",type:"DONE"} as const;
 function task(id="t"):TaskWithRelations {return {id,listId:"l",statusId:"open",parentId:null,name:id,
   description:null,priority:"LOW",position:0,startDate:null,dueDate:null,timeEstimate:null,recurrence:null,
-  createdById:null,createdAt:new Date(),updatedAt:new Date(),completedAt:null,archived:false,status:open,
+  createdBy:null,createdById:null,createdAt:new Date(),updatedAt:new Date(),completedAt:null,archived:false,status:open,
   assignees:[],tags:[],customFieldValues:[],subtasks:[],_count:{comments:0,subtasks:0,checklists:0}};}
 function setup() {
   const qc=new QueryClient({defaultOptions:{mutations:{retry:false}}});

@@ -57,8 +57,8 @@ beforeAll(async () => {
   await p.customFieldValue.create({data:{taskId:"task-0",customFieldId:"field",value:["one",2,false]}});
   await p.comment.create({data:{taskId:"task-0",userId:"relation-user",body:"Comment"}});
   await p.checklist.create({data:{taskId:"task-0",name:"Checklist"}});
-  await p.task.update({where:{id:"task-0"},data:{dueDate:new Date("2026-11-20T12:00:00Z")}});
-  await p.task.create({data:{id:"private-sub",name:"Hidden subtask",listId:"test-list",statusId:"test-status",parentId:"task-0"}});
+  await p.task.update({where:{id:"task-0"},data:{createdById:"relation-user",dueDate:new Date("2026-11-20T12:00:00Z")}});
+  await p.task.create({data:{id:"private-sub",name:"Hidden subtask",listId:"test-list",statusId:"test-status",parentId:"task-0",createdById:"relation-user"}});
   await p.tag.create({data:{id:"sub-tag",spaceId:"test-space",name:"KR1.1"}});
   await p.taskTag.create({data:{taskId:"private-sub",tagId:"sub-tag"}});
   await p.taskDependency.create({ data: { blockerId: "task-0", blockedId: "task-129" } });
@@ -120,8 +120,9 @@ describe("large lists on D1", () => {
     await withActor(a,async()=>{
       const created=await createTask({listId:"test-list",name:"Temporary mutation test",createdById:"relation-user",assigneeIds:["relation-user"]});
       expect(created.assignees[0].user.name).toBe("Relation User");
+      expect(created.createdBy?.id).toBe("relation-user");
       const saved=await updateTask(created.id,{priority:"HIGH",archived:true},"relation-user");
-      expect(saved.priority).toBe("HIGH");expect(saved.archived).toBe(true);
+      expect(saved.createdBy?.id).toBe("relation-user");expect(saved.priority).toBe("HIGH");expect(saved.archived).toBe(true);
       expect(saved.assignees[0].user.email).toBe("relation@example.com");
       expect(await holder.client!.activity.count({where:{taskId:created.id}})).toBe(3);
       await holder.client!.task.delete({where:{id:created.id}});
@@ -134,6 +135,8 @@ describe("large lists on D1", () => {
     expect(batch).toHaveBeenCalledTimes(1);
     const expected=await holder.client!.task.findUniqueOrThrow({where:{id:"task-0"},include:taskInclude});
     expect(actual).toEqual(expected);
+    expect(actual.createdBy?.name).toBe("Relation User");expect(actual.subtasks[0].createdBy?.id).toBe("relation-user");
+    expect((await readTaskRelations(database,"task-1")).createdBy).toBeNull();
   });
 
   it("projects only a directly shared task, including search/navigation counts and dependencies",async()=>{

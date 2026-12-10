@@ -1,5 +1,5 @@
 "use client";
-import {useGroupCollapsed,useTaskExpanded} from "./personal-view";
+import {useColumnVisibility,useGroupCollapsed,useTaskExpanded} from "./personal-view";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -42,7 +42,9 @@ import {TaskTagSummary} from "./task-tag-summary";
 import { CustomFieldControl } from "@/components/views/custom-field-control";
 import { openFieldManager } from "@/components/custom-fields/manager";
 import { BulkBar } from "@/components/views/bulk-bar";
-import {taskColumns} from '@/lib/column-widths';
+import {CreatedByCell} from './created-by-cell';
+import {ColumnPicker} from './column-picker';
+import {taskColumns,isTaskColumnVisible} from '@/lib/column-widths';
 import {ResizableColumnHeader,useTaskColumnLayout} from './resizable-columns';
 
 /** Cap rendered rows per group; "Show more" reveals the next page. Keeps the DOM bounded for large lists. */
@@ -63,7 +65,8 @@ export function ListView({
 }) {
   const { list, tasks } = data;
   const statuses = list.statuses;
-  const customFields = list.customFields;
+  const {hidden}=useColumnVisibility();
+  const customFields = list.customFields.filter(f=>isTaskColumnVisible(`field:${f.id}`,hidden));
   const { workspace } = useWorkspace();
   const members = useMemo(() => workspace.members.map((m) => m.user), [workspace.members]);
   const update = useUpdateTask(list.id);
@@ -158,13 +161,13 @@ export function ListView({
     update.mutate({ taskId: id, patch });
   }
 
-  const columns=taskColumns('LIST',customFields);
+  const columns=taskColumns('LIST',customFields,hidden);
   const layout=useTaskColumnLayout(columns);
   const gridStyle = {gridTemplateColumns:layout.template};
 
   const body = (
     <>
-      <ColumnHeader columns={columns} layout={layout} customFields={customFields} gridStyle={gridStyle} onAddField={() => openFieldManager({ location: { type: "LIST", id: list.id } })} />
+      <ColumnHeader columns={columns} layout={layout} customFields={customFields} gridStyle={gridStyle} allFields={list.customFields} onAddField={() => openFieldManager({ location: { type: "LIST", id: list.id } })} />
       {groups.map((group) => (
         <Group
           key={group.id}
@@ -222,11 +225,13 @@ function ColumnHeader({
   customFields,
   gridStyle,
   onAddField,
+  allFields,
 }: {
   columns:ReturnType<typeof taskColumns>;
   layout:ReturnType<typeof useTaskColumnLayout>;
   customFields: CustomFieldWithOptions[];
   gridStyle: React.CSSProperties;
+  allFields: CustomFieldWithOptions[];
   onAddField: () => void;
 }) {
   const { authorization } = useWorkspace();
@@ -242,14 +247,7 @@ function ColumnHeader({
         </ResizableColumnHeader>;
       })}
       <div className="flex items-center justify-center">
-        <button
-          disabled={authorization.role === "GUEST"}
-          onClick={onAddField}
-          title="Add column"
-          className="rounded p-1 text-cu-text-tertiary hover:bg-cu-hover hover:text-cu-text"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
+        <ColumnPicker view="LIST" fields={allFields} compact onAddField={authorization.role==='GUEST'?undefined:onAddField}/>
       </div>
     </div>
   );
@@ -422,6 +420,8 @@ function TaskRow({
   onUpdate: (taskId: string, patch: Record<string, unknown>) => void;
   handle?: React.ReactNode;
 }) {
+  const {hidden}=useColumnVisibility();
+  const show=(id:string)=>isTaskColumnVisible(id,hidden);
   const isSelected = selected.has(task.id);
   const [savedExpansion, setExpanded] = useTaskExpanded(task.id);
   const expanded = searching || savedExpansion;
@@ -528,22 +528,23 @@ function TaskRow({
           <TaskTagSummary tags={task.tags}/>
         </div>
 
-        <div className="py-2" onClick={(e) => e.stopPropagation()}>
+        {show('assignee')&&<div className="py-2" onClick={(e) => e.stopPropagation()}>
           <AssigneeControl assignees={task.assignees.map((a) => a.user)} onChange={(ids) => onUpdate(task.id, { assigneeIds: ids })} />
-        </div>
+        </div>}
 
-        <div className="py-2 text-cu-text-secondary" onClick={(e) => e.stopPropagation()}>
+        {show('dueDate')&&<div className="py-2 text-cu-text-secondary" onClick={(e) => e.stopPropagation()}>
           <DateControl
             value={task.dueDate}
             done={task.status.type === "DONE"}
             onChange={(d) => onUpdate(task.id, { dueDate: d ? d.toISOString() : null })}
             placeholder=""
           />
-        </div>
+        </div>}
 
-        <div className="py-2" onClick={(e) => e.stopPropagation()}>
+        {show('priority')&&<div className="py-2" onClick={(e) => e.stopPropagation()}>
           <PriorityControl value={task.priority} onChange={(p) => onUpdate(task.id, { priority: p })} />
-        </div>
+        </div>}
+        {show('createdBy')&&<div className="py-2 pr-2"><CreatedByCell user={task.createdBy}/></div>}
 
         {customFields.map((f) => (
           <div key={f.id} className="py-2" onClick={(e) => e.stopPropagation()}>
@@ -588,13 +589,14 @@ function TaskRow({
               <span title={sub.name} className="min-w-0 truncate text-[13px] text-cu-text">{sub.name}</span>
               <TaskTagSummary tags={sub.tags ?? []}/>
             </div>
-            <div className="py-2">
+            {show('assignee')&&<div className="py-2">
               {sub.assignees.length > 0 && (
                 <AssigneeControl assignees={sub.assignees.map((a) => a.user)} onChange={() => {}} />
               )}
-            </div>
-            <div />
-            <div />
+            </div>}
+            {show('dueDate')&&<div />}
+            {show('priority')&&<div />}
+            {show('createdBy')&&<div className="py-2 pr-2"><CreatedByCell user={sub.createdBy}/></div>}
             {customFields.map((f) => <div key={f.id} />)}
             <div />
           </div>
