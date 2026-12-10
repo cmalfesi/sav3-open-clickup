@@ -11,7 +11,7 @@ import { PriorityFlag } from "@/components/ui/primitives";
 import { Avatar } from "@/components/ui/avatar";
 import { useWorkspace } from "@/components/workspace-context";
 import { AdvancedFilterControls } from "./advanced-filter-controls";
-import type { CustomFieldWithOptions, StatusModel, TaskWithRelations } from "@/lib/queries";
+import type { CustomFieldWithOptions, StatusModel, TaskWithRelations, UserLite } from "@/lib/queries";
 
 const SORT_LABELS: Record<Exclude<SortField, null>, string> = {
   priority: "Priority",
@@ -32,6 +32,8 @@ export function FilterMenu({
   const { workspace } = useWorkspace();
   const members = workspace.members.map((m) => m.user);
   const count = countActiveFilters(state);
+  const creators = new Map<string,UserLite>(members.map(user => [user.id,user]));
+  for (const task of tasks) if (task.createdBy) creators.set(task.createdBy.id,task.createdBy);
 
   // available tags = union across loaded tasks
   const tagMap = new Map<string, { id: string; name: string; color: string }>();
@@ -99,6 +101,15 @@ export function FilterMenu({
             </Row>
           ))}
 
+          {!assigneeOnly && <>
+            <div className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wide text-cu-text-tertiary">Created by · Creado por</div>
+            {[...creators.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(user => <Row key={user.id}
+              active={!!state.filters.createdBy?.includes(user.id)}
+              onClick={()=>onChange({...state,filters:{...state.filters,createdBy:toggle(state.filters.createdBy??[],user.id)}})}>
+              <Avatar user={user} size="sm"/>{user.name}
+            </Row>)}
+            <Row active={!!state.filters.noCreator} onClick={()=>onChange({...state,filters:{...state.filters,noCreator:!state.filters.noCreator}})}>Sin creador registrado</Row>
+          </>}
           {tags.length > 0 && (
             <>
               <div className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wide text-cu-text-tertiary">Tags</div>
@@ -133,6 +144,7 @@ function Row({
   return (
     <button
       onClick={onClick}
+      aria-pressed={active}
       className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] hover:bg-cu-hover"
     >
       {children}

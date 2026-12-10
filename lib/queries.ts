@@ -20,6 +20,7 @@ export const userSelect = {
 } satisfies Prisma.UserSelect;
 
 export const taskInclude = {
+  createdBy: { select: userSelect },
   status: true,
   assignees: { include: { user: { select: userSelect } } },
   tags: { include: { tag: true } },
@@ -28,6 +29,7 @@ export const taskInclude = {
     where: { archived: false },
     orderBy: { position: "asc" },
     include: {
+      createdBy: { select: userSelect },
       status: true,
       assignees: { include: { user: { select: userSelect } } },
       tags: { include: { tag: true } },

@@ -121,6 +121,10 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  const childDetail=await web('/api/tasks/'+nestedChild.id) as {parent:{id:string;name:string;listId:string}|null};
  if(childDetail.parent?.id!==nestedParent.id||childDetail.parent.name!=='Subtask'||childDetail.parent.listId!=='l')throw new Error('Nested parent navigation metadata missing');
  const rootDetail=await web('/api/tasks/'+first.id) as {parent:unknown};if(rootDetail.parent!==null)throw new Error('Root task has a parent');
+ const creatorList=await web('/api/lists/l') as {tasks:{id:string;createdBy:{id:string;name:string}|null;subtasks:{id:string;createdBy:{id:string}|null}[]}[]};
+ const creatorTask=creatorList.tasks.find(t=>t.id===first.id);
+ if(creatorTask?.createdBy?.id!=='qa'||creatorTask.createdBy.name!=='QA'||creatorTask.subtasks.find(t=>t.id===nestedParent.id)?.createdBy?.id!=='qa')throw new Error('Recorded creators missing from compiled List task/child response');
+ console.log('Recorded task/subtask creators available in compiled List responses');
  console.log('Nested subtask exposes its immediate parent; root task has no parent');
  const parentDetail=await web('/api/tasks/'+nestedParent.id) as {subtasks:{id:string}[]};
  if(!parentDetail.subtasks.some(t=>t.id===nestedChild.id))throw new Error('Nested child not shown');
@@ -194,6 +198,15 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  const ownerWidths=await web('/api/lists/l/view-preferences') as {views:Record<string,{columnWidths?:Record<string,number>}>};
  if(ownerWidths.views['width-list'].columnWidths)throw new Error('Column widths leaked between users');
  const anonymousWidths=await mf.dispatchFetch('https://site.test/api/lists/l/view-preferences');if(anonymousWidths.status!==401)throw new Error('Anonymous preferences allowed');
+ await preferenceWrite({views:{'width-list':{hiddenColumns:{createdBy:false},viewState:{filters:{priorities:[],assignees:[],tags:[],createdBy:['qa']},sort:{field:null,dir:'asc'},groupBy:'status'}}}});
+ await preferenceWrite({views:{'width-list':{hiddenColumns:{priority:true}}}});
+ const savedCreator=await mf.dispatchFetch('https://site.test/api/lists/l/view-preferences',{headers:{Cookie:cookie}});
+ const creatorPrefs=await savedCreator.json() as {views:Record<string,{hiddenColumns?:Record<string,boolean>;viewState?:{filters:{createdBy?:string[]};sort:{field:string|null}}}>};
+ const creatorState=creatorPrefs.views['width-list'];
+ if(savedCreator.status!==200||creatorState.hiddenColumns?.createdBy!==false||creatorState.hiddenColumns?.priority!==true||creatorState.viewState?.filters.createdBy?.[0]!=='qa'||creatorState.viewState.sort.field!==null||creatorPrefs.views['width-table'].hiddenColumns)throw new Error('Creator presentation/filter did not round-trip');
+ const ownerCreators=await web('/api/lists/l/view-preferences') as typeof creatorPrefs;
+ if(ownerCreators.views['width-list'].hiddenColumns)throw new Error('Creator column preferences leaked between users');
+ console.log('Personal creator visibility/filter, null sort and per-user/view isolation passed');
  console.log('Personal column widths round-trip, partial merge, per-view/user isolation, guest presentation and validation passed');
  await db.prepare('UPDATE Session SET expiresAt=? WHERE id=?').bind(new Date(Date.now()-1000).toISOString(),browserSessionId).run();
  const expiredPresence=await ping();if(expiredPresence.status!==401||expiredPresence.headers.has('Set-Cookie'))throw new Error('Expired session was revived');

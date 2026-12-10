@@ -23,5 +23,15 @@ describe('durable user/list/view preferences',()=>{
   expect((await(await call('GET',undefined,'guest')).json() as ListViewPreferences).views.v.columnWidths).toEqual({name:550});
   expect((await db.prepare("SELECT config FROM View WHERE id='v'").first<{config:string}>())!.config).toBe('{}');
  });
+ it('persists creator selection and column visibility per user and view without changing the shared config',async()=>{
+  const viewState={filters:{priorities:[],assignees:[],tags:[],createdBy:['peer'],noCreator:true},sort:{field:null,dir:'asc'},groupBy:'status'};
+  expect((await call('PATCH',{views:{v:{hiddenColumns:{createdBy:false},viewState}}})).status).toBe(200);
+  await call('PATCH',{views:{v:{hiddenColumns:{priority:true}}}});
+  const mine=await(await call()).json() as ListViewPreferences;
+  expect(mine.views.v.hiddenColumns).toEqual({createdBy:false,priority:true});expect(mine.views.v.viewState!.filters.createdBy).toEqual(['peer']);expect(mine.views.v.viewState!.filters.noCreator).toBe(true);expect(mine.views.v.viewState!.sort.field).toBeNull();
+  expect(mine.views.board.hiddenColumns).toBeUndefined();
+  expect((await(await call('GET',undefined,'peer')).json() as ListViewPreferences).views.v.hiddenColumns).toBeUndefined();
+  expect((await db.prepare("SELECT config FROM View WHERE id='v'").first<{config:string}>())!.config).toBe('{}');
+ });
  it('removes saved view preferences when the underlying view is deleted',async()=>{await db.prepare("DELETE FROM View WHERE id='v'").run();expect(await db.prepare("SELECT count(*) n FROM UserViewPreference WHERE viewId='v'").first()).toEqual({n:0});expect((await db.prepare("SELECT activeViewId FROM UserListPreference WHERE userId='member' AND listId='l'").first<{activeViewId:string|null}>())!.activeViewId).toBeNull();});
 });

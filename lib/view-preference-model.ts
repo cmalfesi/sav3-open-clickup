@@ -5,12 +5,13 @@ import {COLUMN_WIDTH_MIN,COLUMN_WIDTH_MAX} from './column-widths';
 
 const ids=z.array(z.string().min(1).max(220)).max(200);
 export const personalViewStateSchema=z.object({
- filters:z.object({priorities:z.array(z.enum(['URGENT','HIGH','NORMAL','LOW'])).max(4),assignees:ids,tags:ids,statuses:ids.optional(),dueFrom:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),dueTo:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),noDueDate:z.boolean().optional(),custom:z.array(fieldFilterSchema).max(50).optional()}),
- sort:z.object({field:z.enum(['priority','dueDate','name','created']).nullable(),dir:z.enum(['asc','desc'])}),
+ filters:z.object({priorities:z.array(z.enum(['URGENT','HIGH','NORMAL','LOW'])).max(4),assignees:ids,tags:ids,createdBy:ids.optional(),noCreator:z.boolean().optional(),statuses:ids.optional(),dueFrom:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),dueTo:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),noDueDate:z.boolean().optional(),custom:z.array(fieldFilterSchema).max(50).optional()}),
+ sort:z.object({field:z.enum(['priority','dueDate','name','created']).nullable().default(null),dir:z.enum(['asc','desc'])}),
  groupBy:z.union([z.enum(['status','assignee','priority','none']),z.string().regex(/^field:.{1,200}$/).transform(v=>v as `field:${string}`)]),
 });
 const flags=z.record(z.string().min(1).max(400),z.boolean());
 export const viewPreferenceSchema=z.object({
+ hiddenColumns:flags.optional(),
  viewState:personalViewStateSchema.optional(),collapsedGroups:flags.optional(),expandedTasks:flags.optional(),
  columnWidths:z.record(z.string().min(1).max(220),z.number().int().min(COLUMN_WIDTH_MIN).max(COLUMN_WIDTH_MAX)).refine(v=>Object.keys(v).length<=200).optional(),
  calendar:z.object({mode:z.enum(['month','week']).optional(),cursor:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()}).optional(),
@@ -27,6 +28,7 @@ export function mergePreference(a:ViewPreference={},b:ViewPreference={}):ViewPre
   ...(a.collapsedGroups||b.collapsedGroups?{collapsedGroups:{...a.collapsedGroups,...b.collapsedGroups}}:{}),
   ...(a.expandedTasks||b.expandedTasks?{expandedTasks:{...a.expandedTasks,...b.expandedTasks}}:{}),
   ...(a.calendar||b.calendar?{calendar:{...a.calendar,...b.calendar}}:{}),
+  ...(a.hiddenColumns||b.hiddenColumns?{hiddenColumns:{...a.hiddenColumns,...b.hiddenColumns}}:{}),
   ...(a.columnWidths||b.columnWidths?{columnWidths:{...a.columnWidths,...b.columnWidths}}:{}),
  };
 }

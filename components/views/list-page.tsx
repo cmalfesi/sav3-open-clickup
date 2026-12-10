@@ -39,6 +39,7 @@ import { GanttView } from "@/components/views/gantt-view";
 import { TableView } from "@/components/views/table-view";
 import { TaskModal } from "@/components/task/task-modal";
 import { StatusManager } from "@/components/status/status-manager";
+import {ColumnPickerControl} from "./column-picker";
 import {PersonalView,usePersonalViews} from "./personal-view";
 import {viewStateFromConfig} from "@/lib/view-preference-model";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -261,6 +262,8 @@ function ListPageContent({ listId }: { listId: string }) {
         <div className="flex min-w-0 flex-wrap items-center gap-1 text-cu-text-secondary">
           <span role="status" className="mr-2 text-[11px] text-cu-text-tertiary">Vista personal · {personal.saving?"Guardando…":personal.saveError?"Guardado pendiente":"Guardado automático"}</span>
           {authorization.role !== 'GUEST' && <button type="button" onClick={() => openFieldManager({ location: { type: 'LIST', id: listId } })} className="rounded px-2 py-1.5 text-[13px] hover:bg-cu-hover">Campos personalizados</button>}
+          {(activeView?.type==='LIST'||activeView?.type==='TABLE')&&<ColumnPickerControl view={activeView.type} fields={list.customFields} hidden={presentation.hiddenColumns??{}}
+            setHidden={(id,value)=>personal.update({views:{[activeView.id]:{hiddenColumns:{[id]:value}}}})}/>}
           <FilterMenu state={vs} onChange={updateVs} tasks={data.tasks} assigneeOnly />
           <GroupMenu state={vs} onChange={updateVs} fields={data.list.customFields} />
           <FilterMenu state={vs} onChange={updateVs} tasks={data.tasks} fields={data.list.customFields} statuses={data.list.statuses} />

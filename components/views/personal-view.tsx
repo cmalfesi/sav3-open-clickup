@@ -32,6 +32,12 @@ export function usePersonalViews(listId:string){
 
 type Presentation={state:ViewPreference;groupBy:GroupBy;update:(patch:ViewPreference)=>void};
 const Context=createContext<Presentation|null>(null);
+export function useColumnVisibility(){
+ const ctx=useContext(Context),[local,setLocal]=useState<Record<string,boolean>>({});
+ return {hidden:ctx?.state.hiddenColumns??local,setHidden:(id:string,value:boolean)=>{
+  if(ctx)ctx.update({hiddenColumns:{[id]:value}});else setLocal(old=>({...old,[id]:value}));
+ }};
+}
 export function useColumnWidths(){
  const ctx=useContext(Context),[local,setLocal]=useState<Record<string,number>>({});
  return {widths:ctx?.state.columnWidths??local,setWidth:(id:string,width:number)=>{

@@ -35,8 +35,9 @@ async function readTaskSet(db: D1Database, listId: string, taskId?: string) {
     db.prepare(`SELECT c.taskId,count(*) total FROM Comment c JOIN Task t ON t.id=c.taskId WHERE c.deletedAt IS NULL AND ${scope} AND ${active} GROUP BY c.taskId`).bind(...params),
     db.prepare(`SELECT c.taskId,count(*) total FROM Checklist c JOIN Task t ON t.id=c.taskId WHERE ${scope} AND ${active} GROUP BY c.taskId`).bind(...params),
     taskId ? db.prepare("SELECT id,blockerId,blockedId FROM TaskDependency WHERE 0") : db.prepare("SELECT d.id,d.blockerId,d.blockedId FROM TaskDependency d JOIN Task a ON a.id=d.blockerId JOIN Task b ON b.id=d.blockedId WHERE a.listId=? AND b.listId=? AND a.parentId IS NULL AND b.parentId IS NULL AND a.archived=0 AND b.archived=0").bind(listId,listId),
+    db.prepare(`SELECT t.id taskId,u.id,u.name,u.email,u.color,u.avatarUrl FROM Task t JOIN User u ON u.id=t.createdById WHERE ${scope} AND ${active}`).bind(...params),
   ];
-  const [taskRows,statusRows,assigneeRows,tagRows,valueRows,commentRows,checklistRows,dependencyRows] = await db.batch(statements);
+  const [taskRows,statusRows,assigneeRows,tagRows,valueRows,commentRows,checklistRows,dependencyRows,creatorRows] = await db.batch(statements);
   const tasks = (taskRows.results as RawTask[]).map(dates);
   const statuses = new Map((statusRows.results as Status[]).map(s => [s.id,s]));
   const assignees = group((assigneeRows.results as Assignee[]).map(a => ({ taskId:a.taskId,userId:a.userId,
@@ -46,8 +47,10 @@ async function readTaskSet(db: D1Database, listId: string, taskId?: string) {
   const values = group((valueRows.results as (Omit<CustomFieldValue,"value"> & {value:string})[]).map(v => ({...v,value:JSON.parse(v.value) as CustomFieldValue["value"]})));
   const comments = new Map((commentRows.results as Count[]).map(c => [c.taskId,c.total]));
   const checklists = new Map((checklistRows.results as Count[]).map(c => [c.taskId,c.total]));
+  const creators = new Map((creatorRows.results as (import('./queries').UserLite & {taskId:string})[]).map(({taskId,...user}) => [taskId,user]));
   const base = tasks.map(t => ({
     ...t,
+    createdBy: creators.get(t.id) ?? null,
     status: statuses.get(t.statusId)!,
     assignees: assignees.get(t.id) ?? [],
     tags: tags.get(t.id) ?? [],

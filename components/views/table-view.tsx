@@ -1,5 +1,5 @@
 "use client";
-import {useGroupCollapsed} from "./personal-view";
+import {useColumnVisibility,useGroupCollapsed} from "./personal-view";
 
 import { useMemo, useState } from "react";
 import { ChevronRight, ChevronDown, Plus } from "lucide-react";
@@ -16,7 +16,9 @@ import { DueDate } from "@/components/ui/primitives";
 import { openFieldManager } from "@/components/custom-fields/manager";
 import { CustomFieldCell } from "@/components/views/custom-field-cell";
 import { BulkBar } from "@/components/views/bulk-bar";
-import {taskColumns} from '@/lib/column-widths';
+import {CreatedByCell} from './created-by-cell';
+import {ColumnPicker} from './column-picker';
+import {taskColumns,isTaskColumnVisible} from '@/lib/column-widths';
 import {ResizableColumnHeader,useTaskColumnLayout} from './resizable-columns';
 
 const PAGE_SIZE = 50;
@@ -34,7 +36,8 @@ export function TableView({
 }) {
   const { list, tasks } = data;
   const statuses = list.statuses;
-  const customFields = list.customFields;
+  const {hidden}=useColumnVisibility();
+  const customFields = list.customFields.filter(f=>isTaskColumnVisible(`field:${f.id}`,hidden));
   const { workspace, authorization } = useWorkspace();
   const members = useMemo(() => workspace.members.map((m) => m.user), [workspace.members]);
   const update = useUpdateTask(list.id);
@@ -54,7 +57,7 @@ export function TableView({
     [tasks, groupBy, statuses, members, list.customFields],
   );
 
-  const columns=taskColumns('TABLE',customFields);
+  const columns=taskColumns('TABLE',customFields,hidden);
   const layout=useTaskColumnLayout(columns);
   const cols=layout.template;
 
@@ -73,7 +76,7 @@ export function TableView({
             </ResizableColumnHeader>;
           })}
           <Cell className="justify-center">
-            <Plus className="h-3.5 w-3.5" />
+            <ColumnPicker view="TABLE" fields={list.customFields} compact onAddField={authorization.role==='GUEST'?undefined:()=>openFieldManager({location:{type:'LIST',id:list.id}})}/>
           </Cell>
         </div>
 
@@ -145,6 +148,8 @@ function TableGroup({
   onOpenTask: (id: string) => void;
   onUpdate: (taskId: string, patch: Record<string, unknown>) => void;
 }) {
+  const {hidden:columnVisibility}=useColumnVisibility();
+  const show=(id:string)=>isTaskColumnVisible(id,columnVisibility);
   const [savedCollapse, setCollapsed] = useGroupCollapsed(group.id);
   const collapsed = !searching && savedCollapse;
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -197,21 +202,22 @@ function TableGroup({
                 </span>
                 <span title={task.name} className="min-w-0 truncate text-[13px]">{task.name}</span>
               </Cell>
-              <Cell onClick={(e) => e.stopPropagation()}>
+              {show('status')&&<Cell onClick={(e) => e.stopPropagation()}>
                 <StatusControl current={task.status} statuses={statuses} variant="badge" onChange={(s) => onUpdate(task.id, { statusId: s })} />
-              </Cell>
-              <Cell onClick={(e) => e.stopPropagation()}>
+              </Cell>}
+              {show('assignee')&&<Cell onClick={(e) => e.stopPropagation()}>
                 <AssigneeControl assignees={task.assignees.map((a) => a.user)} onChange={(ids) => onUpdate(task.id, { assigneeIds: ids })} />
-              </Cell>
-              <Cell onClick={(e) => e.stopPropagation()}>
+              </Cell>}
+              {show('priority')&&<Cell onClick={(e) => e.stopPropagation()}>
                 <PriorityControl value={task.priority} onChange={(p) => onUpdate(task.id, { priority: p })} />
-              </Cell>
-              <Cell className="text-[13px] text-cu-text-secondary">
+              </Cell>}
+              {show('dueDate')&&<Cell className="text-[13px] text-cu-text-secondary">
                 {task.dueDate ? <DueDate date={task.dueDate} done={task.status.type === "DONE"} /> : <span className="text-cu-text-tertiary">—</span>}
-              </Cell>
-              <Cell className="text-[13px] text-cu-text-secondary">
+              </Cell>}
+              {show('startDate')&&<Cell className="text-[13px] text-cu-text-secondary">
                 {task.startDate ? <DueDate date={task.startDate} /> : <span className="text-cu-text-tertiary">—</span>}
-              </Cell>
+              </Cell>}
+              {show('createdBy')&&<Cell><CreatedByCell user={task.createdBy}/></Cell>}
               {customFields.map((f) => (
                 <Cell key={f.id} onClick={(e) => e.stopPropagation()}>
                   <CustomFieldCell field={f} values={task.customFieldValues} />

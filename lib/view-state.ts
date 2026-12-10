@@ -10,6 +10,8 @@ export type ViewState = {
   filters: {
     priorities: Priority[];
     assignees: string[];
+    createdBy?: string[];
+    noCreator?: boolean;
     tags: string[];
     statuses?: string[];
     dueFrom?: string;
@@ -31,7 +33,7 @@ export function countActiveFilters(vs: ViewState): number {
   return (
     vs.filters.priorities.length +
     vs.filters.assignees.length +
-    vs.filters.tags.length + (vs.filters.statuses?.length ?? 0) + (vs.filters.custom?.length ?? 0) + Number(!!vs.filters.dueFrom) + Number(!!vs.filters.dueTo) + Number(!!vs.filters.noDueDate)
+    vs.filters.tags.length + (vs.filters.createdBy?.length ?? 0) + Number(!!vs.filters.noCreator) + (vs.filters.statuses?.length ?? 0) + (vs.filters.custom?.length ?? 0) + Number(!!vs.filters.dueFrom) + Number(!!vs.filters.dueTo) + Number(!!vs.filters.noDueDate)
   );
 }
 
@@ -49,6 +51,10 @@ export function applyViewState(
   if (assignees.length) {
     const set = new Set(assignees);
     out = out.filter((t) => t.assignees.some((a) => set.has(a.userId)));
+  }
+  if (vs.filters.createdBy?.length || vs.filters.noCreator) {
+    const creators = new Set(vs.filters.createdBy ?? []);
+    out = out.filter(t => t.createdById ? creators.has(t.createdById) : !!vs.filters.noCreator);
   }
   if (tags.length) {
     const set = new Set(tags);

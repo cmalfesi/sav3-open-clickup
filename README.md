@@ -444,3 +444,16 @@ login actual. Ver [notas](docs/RELEASE-0.13.0.md) y
 [ADR 0031](docs/decisions/0031-comment-documents-and-deletion.md).
 
 Las menciones con @ muestran las cuentas habilitadas e indican quién no tiene acceso a la tarea; mencionarlo no comparte contenido ni le concede permisos. El listado admite scroll, clic, flechas y Enter dentro del modal; Escape cierra primero las sugerencias. Ver [0.13.4](docs/RELEASE-0.13.4.md).
+
+## Created by in task views
+
+In a List or Table view, open **Columnas** (or the header's **+**) and enable
+**Created by · Creado por**. The read-only column shows the recorded creator's
+name and avatar. Its width can be resized. Existing column defaults are retained;
+column visibility, widths and filters are saved per user and view.
+
+Open **Filtros → Created by · Creado por** to select one or several creators.
+Selected creators are combined with OR, and combined with other filters with AND.
+The filter works even when the column is hidden. **Sin creador registrado** selects
+legacy tasks whose creator is absent; no creator is inferred from assignees.
+Archived/disabled accounts remain attributable in existing authorized task rows.

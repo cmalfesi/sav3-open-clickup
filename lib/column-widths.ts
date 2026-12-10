@@ -3,6 +3,7 @@ export const COLUMN_WIDTH_MIN = 64;
 export const COLUMN_WIDTH_MAX = 1600;
 
 const builtins: Record<string, TaskColumn> = {
+  createdBy: { id: 'createdBy', label: 'Created by', width: 190, min: 100, max: 600 },
   name: { id: 'name', label: 'Name', width: 600, min: 240, max: 1600 },
   status: { id: 'status', label: 'Status', width: 160, min: 100, max: 600 },
   assignee: { id: 'assignee', label: 'Assignee', width: 130, min: 80, max: 600 },
@@ -16,12 +17,20 @@ const fieldWidths: Record<string, number> = {
   PHONE: 170, RATING: 150, PROGRESS: 160, FORMULA: 160,
 };
 
-export function taskColumns(view: 'LIST' | 'TABLE', fields: { id: string; name: string; type: string }[]): TaskColumn[] {
+export function availableTaskColumns(view: 'LIST' | 'TABLE', fields: { id: string; name: string; type: string }[]): TaskColumn[] {
   const ids = view === 'LIST' ? ['name', 'assignee', 'dueDate', 'priority'] : ['name', 'status', 'assignee', 'priority', 'dueDate', 'startDate'];
-  return [...ids.map(id => builtins[id]), ...fields.map(field => ({
+  return [...[...ids, 'createdBy'].map(id => builtins[id]), ...fields.map(field => ({
     id: `field:${field.id}`, label: field.name, width: fieldWidths[field.type] ?? 180,
     min: field.type === 'CHECKBOX' ? 64 : 100, max: 1600,
   }))];
+}
+
+export function isTaskColumnVisible(id: string, hidden: Record<string, boolean> = {}) {
+  return id === 'name' || !(hidden[id] ?? (id === 'createdBy'));
+}
+
+export function taskColumns(view: 'LIST' | 'TABLE', fields: { id: string; name: string; type: string }[], hidden: Record<string, boolean> = {}): TaskColumn[] {
+  return availableTaskColumns(view, fields).filter(column => isTaskColumnVisible(column.id, hidden));
 }
 
 export function columnWidth(column: TaskColumn, value?: number): number {

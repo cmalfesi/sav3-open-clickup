@@ -2,7 +2,7 @@ import {createElement,type PointerEvent,type KeyboardEvent} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {describe,it,expect,vi} from 'vitest';
-import {taskColumns,columnLayout,columnWidth} from '@/lib/column-widths';
+import {taskColumns,availableTaskColumns,columnLayout,columnWidth} from '@/lib/column-widths';
 import {columnResizeHandlers} from '@/components/views/resizable-columns';
 import {ListView} from '@/components/views/list-view';
 import {TableView} from '@/components/views/table-view';
@@ -54,7 +54,8 @@ describe('column resizing',()=>{
 
 const status={id:'open',listId:'l',name:'Open',type:'NOT_STARTED',color:'#87909e',position:0,wipLimit:null};
 const title='Título muy extenso '.repeat(100);
-const task={id:'parent',listId:'l',parentId:null,name:title,statusId:'open',status,assignees:[],tags:[],priority:null,dueDate:null,startDate:null,customFieldValues:[],subtasks:[{id:'child',name:title,status,assignees:[]}],_count:{subtasks:1,comments:0,checklists:0}};
+const creator={id:'creator',name:'Historical Creator',email:'creator@example.test',color:'#6746ad',avatarUrl:null};
+const task={createdBy:creator,id:'parent',listId:'l',parentId:null,name:title,statusId:'open',status,assignees:[],tags:[],priority:null,dueDate:null,startDate:null,customFieldValues:[],subtasks:[{id:'child',name:title,status,assignees:[],createdBy:creator}],_count:{subtasks:1,comments:0,checklists:0}};
 function markup(view:'LIST'|'TABLE',state:ViewPreference={}){
  const client=new QueryClient();
  const workspace={currentUser:{id:'u',name:'User'},workspace:{members:[]},authorization:{role:'MEMBER',admin:false}} as unknown as Bootstrap;
@@ -70,5 +71,21 @@ describe('task column rendering',()=>{
   expect(tracks.length).toBe(view==='LIST'?3:2);expect(new Set(tracks).size).toBe(1);
   expect(tracks[0]).toMatch(/^450px /);expect(tracks[0]).not.toContain('fr');expect(html).toContain('title="'+title+'"');
   expect(html).toContain('aria-label="Ajustar ancho de Name"');expect(html).toContain('aria-valuenow="450"');expect(html).toContain('aria-orientation="vertical"');
+ });
+});
+
+
+describe('optional creator column',()=>{
+ it.each(['LIST','TABLE'] as const)('%s offers creator but preserves existing columns until opted in',view=>{
+  expect(availableTaskColumns(view,[]).some(c=>c.id==='createdBy')).toBe(true);
+  expect(taskColumns(view,[]).some(c=>c.id==='createdBy')).toBe(false);
+  expect(taskColumns(view,[],{createdBy:false}).find(c=>c.id==='createdBy')?.width).toBe(190);
+  expect(taskColumns(view,[],{name:true,assignee:true}).map(c=>c.id)).toContain('name');
+  expect(taskColumns(view,[],{name:true,assignee:true}).map(c=>c.id)).not.toContain('assignee');
+  const html=markup(view,{hiddenColumns:{createdBy:false,assignee:true}});
+  expect(html).toContain('Created by');expect(html).toContain('Historical Creator');
+  expect(html).not.toContain('Ajustar ancho de Assignee');
+  const tracks=[...html.matchAll(/grid-template-columns:([^";]+)/g)].map(m=>m[1]);
+  expect(new Set(tracks).size).toBe(1);expect(tracks[0]).toContain('190px');
  });
 });

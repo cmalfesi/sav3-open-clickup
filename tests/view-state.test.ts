@@ -11,6 +11,7 @@ function mkTask(p: Partial<TaskWithRelations> & { id: string }): TaskWithRelatio
     position: p.position ?? 0,
     dueDate: p.dueDate ?? null,
     createdAt: p.createdAt ?? new Date("2026-01-01"),
+    createdById: p.createdById ?? null,
     assignees: p.assignees ?? [],
     tags: p.tags ?? [],
   } as unknown as TaskWithRelations;
@@ -58,4 +59,21 @@ describe("applyViewState — sorting", () => {
     expect(out[0].priority).toBe("URGENT");
     expect(out[out.length - 1].priority).toBe("LOW");
   });
+});
+
+
+describe('creator filters',()=>{
+ const source=[mkTask({id:'a',createdById:'author-1',priority:'HIGH'}),mkTask({id:'b',createdById:'author-2'}),mkTask({id:'c'}),mkTask({id:'d',createdById:'author-1',priority:'LOW'})];
+ const filter=(createdBy:string[]=[],noCreator=false,priorities:ViewState['filters']['priorities']=[])=>({...EMPTY_VIEW_STATE,filters:{...EMPTY_VIEW_STATE.filters,createdBy,noCreator,priorities}});
+ it('matches recorded creator IDs rather than assignees or current membership, with OR across selected creators',()=>{
+  expect(applyViewState(source,filter(['author-1'])).map(t=>t.id)).toEqual(['a','d']);
+  expect(applyViewState(source,filter(['author-1','author-2'])).map(t=>t.id)).toEqual(['a','b','d']);
+  expect(applyViewState(source,filter(['missing']))).toEqual([]);
+ });
+ it('combines authors with other filters and explicitly includes unknown imported creators when requested',()=>{
+  expect(applyViewState(source,filter(['author-1'],false,['HIGH'])).map(t=>t.id)).toEqual(['a']);
+  expect(applyViewState(source,filter([],true)).map(t=>t.id)).toEqual(['c']);
+  expect(applyViewState(source,filter(['author-2'],true)).map(t=>t.id)).toEqual(['b','c']);
+  expect(applyViewState(source,filter())).toHaveLength(4);
+ });
 });
