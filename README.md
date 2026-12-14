@@ -465,3 +465,36 @@ saves, the bar shows progress and blocks other submissions or selection changes.
 Successful tasks are deselected; failed tasks remain selected with an error.
 Status updates detect stale task states, and the activity history identifies
 bulk changes with a shared server-generated batch ID.
+# Trabajo con IA (0.15.0)
+
+Task cards keep their editable title visible while scrolling to comments. Each
+task/subtask has **Permitir ejecución por IA**, initially off. Enable it to show
+**Prompt para IA · Leer primero** above the title. Its suggested text is provisional:
+Tab accepts it in an empty focused field, typing uses your own text, and
+**Guardar prompt** makes the request available. Changing administrator defaults
+does not replace task-specific instructions.
+
+The LLM runs externally. Ask a connected write-enabled agent to use
+`list_ai_requests`, read `get_ai_task_context`, and call `claim_ai_request` with
+the returned revision. The agent identifies its real connection, agent, reported
+model and optional session/chat link. It can report progress, ask questions,
+receive replies, version task uploads/Drive references and deliver a result.
+Lease renewal is needed within 10 minutes while running; human questions can wait.
+
+Use the task's **Ejecuciones y conversación**, **Entregables** and **Historial** to
+review work. **Responder a la IA / Pedir cambios** queues a follow-up for the same
+agent/session; **Solicitar cambios** combines review and the next request. A manual
+chat client may need you to open the original chat and ask it to continue. Chat
+links are optional and preserve the provider's access rules; they do not imply
+automatic chat synchronization or background model execution.
+
+Only the authorized human reviewer or an administrator approves results or marks
+artifact versions current. Task title, description, assignees and status are not
+changed by delivery/review. Disabling AI blocks new execution writes while keeping
+history. The aggregate has an explicit 900 KB/task limit; use a subtask for larger
+work. Attachments remain separate and versions are preserved.
+
+Administrators configure suggested prompts, common rules and exact allowed chat
+domains in **Settings → Trabajo con IA**. Existing **Conexiones LLM** provides
+authentication; credentials never belong in task prompts. See
+`docs/PRD-trabajo-con-ia.md` and ADR 0041 for API contracts and acceptance criteria.

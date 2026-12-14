@@ -34,8 +34,7 @@ strong reason not to.
   health check, tests + CI
 
 **Explicitly out of scope (for now)**
-- **No AI features.** This was a founding constraint and remains one. Don't add
-  "AI assist", summarization, etc.
+- No internally hosted LLM execution engine. This fork supports **Trabajo con IA**: opt-in task instructions, external MCP/API agents, execution tracking, follow-ups, artifact versions and human review. Model execution stays in the external client.
 - Not trying to clone billing, enterprise SSO/SCIM admin, or ClickApps breadth on
   day one — those live on the roadmap (GitHub Issues), prioritized deliberately.
 

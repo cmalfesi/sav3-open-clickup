@@ -1,3 +1,4 @@
+import {aiWorkRoute} from '../lib/ai-work-route';
 import { initializeEmptyWorkspace, ownerEnrollmentStatus } from '../lib/empty-workspace';
 import {presenceRoute} from '../lib/presence-service';
 import {workflowRoute} from "../lib/workflow-route";
@@ -48,6 +49,7 @@ const worker = {
     const loaded = await loadActor(env.DB, request);
     const isMcp=url.pathname==='/mcp'||url.pathname==='/api/integrations/mcp';
     const actor=loaded?{...loaded,channel:(isMcp?'mcp':loaded.kind==='token'?'api':'web') as 'mcp'|'api'|'web'}:null;
+    const aiResponse=await aiWorkRoute(request,env.DB,actor);if(aiResponse)return privateResponse(aiResponse);
     if(url.pathname==='/api/auth/capabilities')return privateResponse(Response.json({google:googleReady(env),email:mailReady(env)}));
     const presence=await presenceRoute(request,env.DB,actor);if(presence)return privateResponse(presence);
     const recovery=await accountRecoveryRoute(request,env.DB,env);if(recovery)return privateResponse(recovery);

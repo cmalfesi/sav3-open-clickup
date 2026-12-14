@@ -1,3 +1,5 @@
+import {aiToolSchemas,aiToolDescriptions,callAiTool} from '@/lib/ai-work-mcp';
+import {getAiWork} from '@/lib/ai-work-service';
 import {runIdempotent} from '@/lib/idempotency';
 import {fieldCatalog,saveCustomFieldValue} from '@/lib/custom-field-service';
 import {searchWorkspace} from '@/lib/search-service';
@@ -20,13 +22,13 @@ const baseSchemas={
  update_task:z.object({task_id:id,expected_description:text.nullable().optional(),name:z.string().trim().min(1).max(2000).optional(),description:text.optional(),status_id:id.optional(),priority:z.enum(['URGENT','HIGH','NORMAL','LOW']).nullable().optional(),due_date:z.string().datetime().nullable().optional(),start_date:z.string().datetime().nullable().optional(),assignee_ids:z.array(id).max(100).optional(),mention_user_ids:z.array(id).max(100).optional()}).extend({idempotency_key:id.optional()}).strict(),
  add_comment:z.object({task_id:id,body:text.min(1),parent_id:id.optional(),mention_user_ids:z.array(id).max(100).optional()}).extend({idempotency_key:id.optional()}).strict(),
 };
-const schemas={...baseSchemas,
+const schemas={...baseSchemas,...aiToolSchemas,
  list_tasks:z.object({list_id:id,offset:z.number().int().min(0).default(0),limit:z.number().int().min(1).max(100).default(50)}).strict(),
  search_content:z.object({query:z.string().min(1).max(200),list_id:id.optional(),offset:z.number().int().min(0).default(0)}).strict(),
  get_custom_fields:z.object({list_id:id.optional()}).strict(),
  set_custom_field:z.object({task_id:id,field_id:id,value:z.unknown(),idempotency_key:id.optional()}).strict(),
 };
-const descriptions:Record<keyof typeof schemas,string>={list_tasks:'Lista tareas autorizadas con paginación. Usá nextOffset para continuar.',search_content:'Busca títulos, descripciones y campos personalizados visibles, con paginación.',get_custom_fields:'Lee definiciones, IDs de opciones y ubicaciones de campos visibles.',set_custom_field:'Escribe o limpia un campo de tarea con validación, permisos y auditoría. Las fórmulas son de solo lectura.',prepare_workspace:'Solo administradores: reanuda la importación del respaldo. El propietario también puede preparar el dashboard de Oportunidades.',get_workspace:'Consulta los espacios y listas permitidos para tu usuario.',search_tasks:'Busca hasta 100 tareas visibles para tu usuario.',get_task:'Lee una tarea permitida con su contenido y actividad.',create_task:'Crea una tarea en una lista donde tenés permiso de edición.',update_task:'Edita título, descripción, estado, prioridad, fechas y responsables. description reemplaza el texto; leé antes la tarea y enviá expected_description con el HTML leído para detectar conflictos. mention_user_ids agrega menciones a la descripción.',add_comment:'Agrega un comentario o respuesta. mention_user_ids notifica a los usuarios indicados si tienen acceso.'};
+const descriptions:Record<keyof typeof schemas,string>={...aiToolDescriptions,list_tasks:'Lista tareas autorizadas con paginación. Usá nextOffset para continuar.',search_content:'Busca títulos, descripciones y campos personalizados visibles, con paginación.',get_custom_fields:'Lee definiciones, IDs de opciones y ubicaciones de campos visibles.',set_custom_field:'Escribe o limpia un campo de tarea con validación, permisos y auditoría. Las fórmulas son de solo lectura.',prepare_workspace:'Solo administradores: reanuda la importación del respaldo. El propietario también puede preparar el dashboard de Oportunidades.',get_workspace:'Consulta los espacios y listas permitidos para tu usuario.',search_tasks:'Busca hasta 100 tareas visibles para tu usuario.',get_task:'Lee una tarea permitida con su contenido y actividad.',create_task:'Crea una tarea en una lista donde tenés permiso de edición.',update_task:'Edita título, descripción, estado, prioridad, fechas y responsables. description reemplaza el texto; leé antes la tarea y enviá expected_description con el HTML leído para detectar conflictos. mention_user_ids agrega menciones a la descripción.',add_comment:'Agrega un comentario o respuesta. mention_user_ids notifica a los usuarios indicados si tienen acceso.'};
 const safe=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 async function content(s:string,mentions:string[]=[]){
  const users=mentions.length?await prisma.user.findMany({where:{id:{in:mentions}},select:{id:true,name:true}}):[];
@@ -36,6 +38,7 @@ async function content(s:string,mentions:string[]=[]){
 async function callToolOnce(name:string,input:unknown){
  const a=actor();
  if(!Object.hasOwn(schemas,name))throw new AccessError(400,'Herramienta desconocida.');
+ if(Object.hasOwn(aiToolSchemas,name))return callAiTool(getD1(),a,name as keyof typeof aiToolSchemas,input);
  const write=['prepare_workspace','create_task','update_task','add_comment','set_custom_field'].includes(name);
  if(write&&(a.role==='GUEST'||a.tokenScope==='read'))throw new AccessError(403,'Esta conexión solo permite lectura.');
  if(name==='list_tasks'){const p=schemas.list_tasks.parse(input),data=await getListData(p.list_id);if(!data)throw new AccessError(404,'Lista no disponible.');return {tasks:data.tasks.slice(p.offset,p.offset+p.limit),nextOffset:p.offset+p.limit<data.tasks.length?p.offset+p.limit:null,total:data.tasks.length};}
@@ -58,7 +61,7 @@ async function callToolOnce(name:string,input:unknown){
   const tasks=await prisma.task.findMany({where:{archived:false,...(p.list_id?{listId:p.list_id}:{}),...(p.query?{name:{contains:p.query}}:{})},select:{id:true,name:true,listId:true,status:true,priority:true,dueDate:true},orderBy:{updatedAt:'desc'}});
   return tasks.filter(t=>a.access.can('TASK',t.id)).slice(0,100);
  }
- if(name==='get_task'){const p=schemas.get_task.parse(input);a.access.assert('TASK',p.task_id);return getTaskDetail(p.task_id);}
+ if(name==='get_task'){const p=schemas.get_task.parse(input);a.access.assert('TASK',p.task_id);const [task,ai]=await Promise.all([getTaskDetail(p.task_id),getAiWork(getD1(),a,p.task_id)]);return {agent_instructions:{enabled:ai.enabled,prompt:ai.prompt,read_first:true,next_tool:'get_ai_task_context'},...task};}
  await requireRole('MEMBER');
  if(name==='create_task'){
   const p=schemas.create_task.parse(input);a.access.assert('LIST',p.list_id,'EDIT');
@@ -77,6 +80,7 @@ async function callToolOnce(name:string,input:unknown){
  const p=schemas.add_comment.parse(input);a.access.assert('TASK',p.task_id,'COMMENT');return createComment(p.task_id,await content(p.body,p.mention_user_ids),p.parent_id);
 }
 export async function callTool(name:string,input:unknown){
+ if(Object.hasOwn(aiToolSchemas,name))return callToolOnce(name,input);
  const key=input&&typeof input==='object'&&!Array.isArray(input)?(input as {idempotency_key?:string}).idempotency_key:undefined;
  if(key&&!['create_task','update_task','add_comment','set_custom_field'].includes(name))throw new AccessError(400,'Esta herramienta no admite idempotencia.');
  return (await runIdempotent(getD1(),actor(),key,'mcp:'+name+':'+JSON.stringify(input),()=>callToolOnce(name,input))).value;
@@ -86,7 +90,7 @@ export async function POST(req:Request){
  try{rpc=await req.json() as typeof rpc;if(!rpc||Array.isArray(rpc)||typeof rpc!=='object')throw new Error();}catch{return Response.json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'JSON inválido'}});}
  const id=rpc.id??null;
  if(rpc.method==='server/discover')return Response.json({jsonrpc:'2.0',id,result:{supportedVersions:['2026-07-28'],capabilities:{tools:{}}}});
- if(rpc.method==='initialize')return Response.json({jsonrpc:'2.0',id,result:{protocolVersion:'2026-07-28',serverInfo:{name:'sav3-open-clickup',version:'1.2.0'},capabilities:{tools:{}}}});
+ if(rpc.method==='initialize')return Response.json({jsonrpc:'2.0',id,result:{protocolVersion:'2026-07-28',serverInfo:{name:'sav3-open-clickup',version:'1.3.0'},capabilities:{tools:{}}}});
  if(rpc.method==='tools/list')return Response.json({jsonrpc:'2.0',id,result:{tools:Object.entries(schemas).map(([name,schema])=>({name,description:descriptions[name as keyof typeof schemas],inputSchema:z.toJSONSchema(schema)}))}});
  if(rpc.method==='tools/call'){
   try{return Response.json({jsonrpc:'2.0',id,result:{content:[{type:'text',text:JSON.stringify(await callTool(rpc.params?.name??'',rpc.params?.arguments??{}))}]}});}

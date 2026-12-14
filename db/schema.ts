@@ -4,6 +4,13 @@ import { sql } from "drizzle-orm";
 
 const datetime = customType<{data: string; driverData: string}>({dataType: () => "DATETIME"});
 
+// Atomic task-scoped AI aggregate. Credentials never belong in this document.
+export const AiTaskWorkTable = sqliteTable('AiTaskWork', {
+  taskId: text('taskId').primaryKey().references((): AnySQLiteColumn => TaskTable.id, { onDelete: 'cascade' }),
+  document: text('document').notNull(), revision: integer('revision').notNull().default(0),
+  writeKey: text('writeKey').notNull(), updatedAt: integer('updatedAt').notNull(),
+});
+
 export const UserTable = sqliteTable("User", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
