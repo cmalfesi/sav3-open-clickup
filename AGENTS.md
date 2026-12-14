@@ -10,7 +10,7 @@ deeper docs before making changes.
 ## What this is
 
 An open-source, self-hostable **ClickUp clone for project/task management** —
-feature parity for *management* (no AI features), with a UX intended to match
+feature parity for *management*, plus external AI execution tracking, with a UX intended to match
 ClickUp closely. Next.js 16 + React 19 + Prisma 7 + Postgres. MIT-licensed.
 
 → Product vision, scope, and non-negotiables: **[docs/vision.md](docs/vision.md)**

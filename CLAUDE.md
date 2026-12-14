@@ -2,7 +2,7 @@
 
 # Open ClickUp — a ClickUp clone
 
-Feature-parity clone of ClickUp's project/task management (no AI features). UX aims to be identical to ClickUp.
+ClickUp-style project/task management plus external AI execution tracking (Trabajo con IA). UX aims to be identical to ClickUp.
 
 ## Commands
 

@@ -65,6 +65,7 @@ export type Actor = {
     access: Access;
     permissionRevision?: string;
     sessionId?: string;
+    integrationId?: string;
     clientId?: string;
     operation?: {kind:"bulk";id:string};
 };

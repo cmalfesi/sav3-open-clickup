@@ -36,16 +36,16 @@ export async function resourceGraph(db: D1Database): Promise<Resource[]> {
 }
 export async function loadActor(db: D1Database, req: Request): Promise<Actor | null> {
     let user: User | null = null, role: Role = "GUEST", scopeAll = false, kind: Actor["kind"] = "native", sessionId: string | undefined;
-    let tokenScope: Actor["tokenScope"];
+    let tokenScope: Actor["tokenScope"], integrationId: string | undefined;
     const authorization = req.headers.get("Authorization");
     if(authorization) {
         const path=new URL(req.url).pathname;
         if(!(path==='/mcp'||path==='/api/integrations/mcp'||/^\/api\/(tasks|comments|lists|search|custom-fields|views|reminders|historical|workflows|dashboards)(\/|$)/.test(path)))return null;
         const bearer = /^Bearer (sav3_[a-f0-9]{64})$/.exec(authorization)?.[1];
         if(!bearer)return null;
-        const linked=await db.prepare(`SELECT ${userColumns},m.role,a.scopeAll,t.scope FROM IntegrationToken t JOIN User u ON u.id=t.userId JOIN AccountAccess a ON a.userId=u.id AND a.enabled=1 JOIN WorkspaceMember m ON m.userId=u.id AND m.workspaceId=? WHERE t.tokenHash=? AND t.revoked=0 AND t.expiresAt>?`).bind(WORKSPACE,digest(bearer),Date.now()).first<User & {role:Role;scopeAll:number;scope:"read"|"write"}>();
+        const linked=await db.prepare(`SELECT ${userColumns},m.role,a.scopeAll,t.scope,t.id integrationId FROM IntegrationToken t JOIN User u ON u.id=t.userId JOIN AccountAccess a ON a.userId=u.id AND a.enabled=1 JOIN WorkspaceMember m ON m.userId=u.id AND m.workspaceId=? WHERE t.tokenHash=? AND t.revoked=0 AND t.expiresAt>?`).bind(WORKSPACE,digest(bearer),Date.now()).first<User & {role:Role;scopeAll:number;scope:"read"|"write";integrationId:string}>();
         if(!linked)return null;
-        user=linked;role=linked.role;scopeAll=!!linked.scopeAll;kind="token";tokenScope=linked.scope;
+        user=linked;role=linked.role;scopeAll=!!linked.scopeAll;kind="token";tokenScope=linked.scope;integrationId=linked.integrationId;
     }
     const raw = !user ? cookieToken(req) : undefined;
     if (raw && /^[a-f0-9]{64}$/.test(raw)) {
@@ -103,7 +103,7 @@ export async function loadActor(db: D1Database, req: Request): Promise<Actor | n
     const policies = accessRows[5].results as {resourceType:string;resourceId:string}[];
     const safeUser = { id: user!.id, email: user!.email, name: user!.name, color: user!.color, avatarUrl: user!.avatarUrl };
     const clientId = req.headers.get("x-sav3-client") ?? "";
-    return { permissionRevision:digest(JSON.stringify({role,scopeAll,grants,policies,profile:safeUser,fields:accessRows[6].results})), tokenScope, clientId: /^[a-f0-9-]{36}$/i.test(clientId) ? clientId : undefined, user: safeUser, role, workspaceId: WORKSPACE, kind, sessionId, access: new Access(role, scopeAll, resources, grants, policies.map(p => `${p.resourceType}:${p.resourceId}`)) };
+    return { permissionRevision:digest(JSON.stringify({role,scopeAll,grants,policies,profile:safeUser,fields:accessRows[6].results})), integrationId, tokenScope, clientId: /^[a-f0-9-]{36}$/i.test(clientId) ? clientId : undefined, user: safeUser, role, workspaceId: WORKSPACE, kind, sessionId, access: new Access(role, scopeAll, resources, grants, policies.map(p => `${p.resourceType}:${p.resourceId}`)) };
 }
 async function audit(db: D1Database, a: Actor, action: string, target: string) { await db.prepare('INSERT INTO AccessAudit (id,actorId,action,targetId,createdAt) VALUES (?,?,?,?,?)').bind(randomUUID(), a.user.id, action, target, Date.now()).run(); }
 export async function throttle(db: D1Database, key: string, limit = 12) {

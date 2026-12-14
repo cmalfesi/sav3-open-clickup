@@ -2,7 +2,7 @@ import {googleDriveUrl,DRIVE_MIME} from './comment-model';
 import {createHash} from 'node:crypto';
 import {AccessError} from './access-context';
 // Explicit allowlist. Credentials, sessions, invitations, OAuth state and delivery secrets never leave the site.
-export const backupTables=['User','Workspace','WorkspaceMember','Space','Folder','List','Status','CustomField','CustomFieldOption','CustomFieldLocation','CustomFieldRevision','Task','TaskAssignee','TaskWatcher','Tag','TaskTag','CustomFieldValue','Checklist','ChecklistItem','Comment','CommentReaction','Activity','Attachment','TimeEntry','TaskDependency','View','Favorite','TaskTemplate','TemplateMetadata','HierarchyTemplate','AccountAccess','ResourceGrant','ResourcePolicy','Dashboard','DashboardDocument','DashboardHistory','ReportSchedule','ReportDelivery','Notification','NotificationPreference','UserListPreference','UserViewPreference','AccessAudit','TrashEntity','StageTransition','Reminder','AutomationRule','AutomationRun'] as const;
+export const backupTables=['User','Workspace','WorkspaceMember','Space','Folder','List','Status','CustomField','CustomFieldOption','CustomFieldLocation','CustomFieldRevision','Task','TaskAssignee','TaskWatcher','Tag','TaskTag','CustomFieldValue','Checklist','ChecklistItem','Comment','CommentReaction','Activity','Attachment','TimeEntry','TaskDependency','View','Favorite','TaskTemplate','TemplateMetadata','HierarchyTemplate','AccountAccess','ResourceGrant','ResourcePolicy','Dashboard','DashboardDocument','DashboardHistory','ReportSchedule','ReportDelivery','Notification','NotificationPreference','UserListPreference','UserViewPreference','AccessAudit','TrashEntity','StageTransition','Reminder','AutomationRule','AutomationRun','AiTaskWork'] as const;
 type Row=Record<string,string|number|null>;
 export type Backup={format:'sav3-workspace';schema:1;createdAt:string;tables:Record<string,Row[]>;checksums:Record<string,string>;files:{key:string;mime:string;data:string;checksum:string}[]};
 const hash=(s:string|Uint8Array)=>createHash('sha256').update(s).digest('hex');
@@ -30,6 +30,7 @@ export function validateBackup(raw:unknown):Backup{
  if(!raw||typeof raw!=='object')throw new AccessError(400,'Respaldo inválido.');
  const b=raw as Backup;if(b.format!=='sav3-workspace'||b.schema!==1||!b.tables||!b.checksums||!Array.isArray(b.files))throw new AccessError(400,'Formato no compatible.');
  for(const name of Object.keys(b.tables)){if(!backupTables.includes(name as typeof backupTables[number]))throw new AccessError(400,'Tabla no admitida.');if(!Array.isArray(b.tables[name])||hash(JSON.stringify(b.tables[name]))!==b.checksums[name])throw new AccessError(400,'Checksum incorrecto en '+name);}
+ if(!b.tables.AiTaskWork){b.tables.AiTaskWork=[];b.checksums.AiTaskWork=hash('[]');}
  for(const name of backupTables)if(!b.tables[name])throw new AccessError(400,'Tabla faltante: '+name);
  for(const file of b.files)if(hash(Buffer.from(file.data,'base64'))!==file.checksum)throw new AccessError(400,'Adjunto dañado.');
  const userColumns=new Set(['id','email','name','color','avatarUrl','createdAt']);if(b.tables.User.some(row=>Object.keys(row).some(k=>!userColumns.has(k))))throw new AccessError(400,'El respaldo no debe contener credenciales.');
@@ -45,7 +46,8 @@ export async function restoreBackup(db:D1Database,b:Backup,bucket?:R2Bucket){
  if(name==='Comment'){const ordered:Row[]=[],left=[...rows],known=new Set<string>();while(left.length){const i=left.findIndex(r=>!r.parentId||known.has(String(r.parentId)));if(i<0)throw new AccessError(400,'Comentarios inválidos.');const r=left.splice(i,1)[0];ordered.push(r);known.add(String(r.id));}rows=ordered;}
  const allowed=new Set((await db.prepare(`PRAGMA table_info("${name}")`).all<{name:string}>()).results.map(c=>c.name));
  if(name==='StageTransition')writes.push(db.prepare('DELETE FROM StageTransition'));
- for(const original of rows){const row={...original};if(name==='AccountAccess')row.enabled=0;if(name==='AutomationRule'||name==='ReportSchedule')row.enabled=0;if(name==='Reminder'){row.cancelled=1;row.deliveredAt=null;}if(name==='Attachment'&&(row.mime!==DRIVE_MIME||!String(row.url).startsWith('https://')))row.url='/api/files/'+row.id;
+ for(const original of rows){const row={...original};if(name==='AiTaskWork'){const ai=JSON.parse(String(row.document)) as import('./ai-work-model').AiWorkState;ai.enabled=false;ai.receipts=[];ai.requests.forEach(q=>{if(q.status==='queued')q.status='paused';});ai.runs.forEach(r=>{if(r.status==='running'||r.status==='awaiting_input')r.status='interrupted';});row.document=JSON.stringify(ai);row.writeKey='restored';}
+ if(name==='AccountAccess')row.enabled=0;if(name==='AutomationRule'||name==='ReportSchedule')row.enabled=0;if(name==='Reminder'){row.cancelled=1;row.deliveredAt=null;}if(name==='Attachment'&&(row.mime!==DRIVE_MIME||!String(row.url).startsWith('https://')))row.url='/api/files/'+row.id;
  const keys=Object.keys(row);if(keys.some(k=>!allowed.has(k)))throw new AccessError(400,'Columna inválida en '+name);
  writes.push(db.prepare(`INSERT INTO "${name}"(${keys.map(k=>'"'+k+'"').join(',')}) VALUES(${keys.map(()=>'?').join(',')})`).bind(...keys.map(k=>row[k])));}
  if(name==='Task'){writes.push(db.prepare('DELETE FROM StageTransition'));writes.push(db.prepare('DELETE FROM CustomFieldValue'));}

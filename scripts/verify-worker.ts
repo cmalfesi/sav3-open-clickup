@@ -47,6 +47,47 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
   const r=await mf.dispatchFetch('https://site.test'+path,{method,headers:{...native,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const data=await r.json();if(r.status!==expected)throw new Error(path+' '+r.status+' '+JSON.stringify(data));return data;
  }
+ // AI work uses real compiled web + authenticated MCP routes, never production records.
+ const aiTask=await web('/api/tasks','POST',{listId:'l',name:'AI isolated fixture',description:'Original description'},201) as {id:string};
+ await web('/api/tasks/'+aiTask.id,'PATCH',{description:'Original description'});
+ const aiPath='/api/tasks/'+aiTask.id+'/ai';
+ const aiWrite=(action:string,data:Record<string,unknown>={})=>web(aiPath,'POST',{action,idempotency_key:crypto.randomUUID(),...data});
+ await aiWrite('configure',{enabled:true,prompt:'Prepará un documento y dejalo pendiente de revisión.'});
+ type AIView={revision:number;taskUpdatedAt:string;requests:{id:string;status:string;target:{sessionId:string}|null}[];runs:{id:string;status:string;review:string;agent:{connectionId:string}}[];artifacts:{id:string;currentVersionId:string|null;versions:{id:string}[]}[];messages:{kind:string}[]};
+ const aiRpc=async(name:string,args:Record<string,unknown>,expectError=false)=>{
+  const response=await mf.dispatchFetch('https://site.test/api/integrations/mcp',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})});
+  const rpc=await response.json() as {result:{isError?:boolean;content:{text:string}[]}};
+  if(response.status!==200||!!rpc.result.isError!==expectError)throw new Error('AI MCP '+name+' '+JSON.stringify(rpc));
+  return expectError?{}:JSON.parse(rpc.result.content[0].text) as Record<string,unknown>;
+ };
+ const aiContext=await aiRpc('get_ai_task_context',{task_id:aiTask.id});
+ if(Object.keys(aiContext)[0]!=='server_rules'||Object.keys(aiContext)[1]!=='agent_instructions')throw new Error('AI first-read context order missing');
+ const aiAgent={id:'qa-agent',name:'QA external client',provider:'QA',model:'Fixture',sessionId:'qa-session',chatUrl:'https://chatgpt.com/c/qa-session',delivery:'poll',canResumeSession:true};
+ let aiView=await web(aiPath) as AIView;
+ const claimed=await aiRpc('claim_ai_request',{task_id:aiTask.id,requestId:aiView.requests[0].id,expected_revision:aiView.revision,expected_task_updated_at:aiView.taskUpdatedAt,agent:aiAgent,idempotency_key:'qa-ai-claim'});
+ const runId=String(claimed.runId);
+ const aiTool=(name:string,data:Record<string,unknown>={})=>aiRpc(name,{task_id:aiTask.id,runId,idempotency_key:crypto.randomUUID(),...data});
+ await aiTool('ask_ai_question',{body:'¿Qué formato necesitás?'});
+ await aiWrite('reply',{runId,body:'Markdown de una página.'});
+ const received=await aiTool('get_ai_messages',{cursor:0});
+ if(!(received.messages as {kind:string}[]).some(m=>m.kind==='reply'))throw new Error('AI reply not delivered');
+ const aiFile=await web('/api/tasks/'+aiTask.id+'/attachments','POST',{drive:{url:'https://docs.google.com/document/d/qa-ai-file/edit',name:'Propuesta QA'}},201) as {id:string};
+ const v1=await aiTool('attach_ai_artifact',{attachmentId:aiFile.id,name:'Propuesta QA',changes:'Primera entrega.'});
+ const completed={task_id:aiTask.id,runId,summary:'Propuesta lista.',limitations:'Revisar supuestos.',idempotency_key:'qa-ai-complete'};
+ await aiRpc('complete_ai_execution',completed);await aiRpc('complete_ai_execution',completed);
+ await web('/api/attachments/'+aiFile.id,'DELETE',undefined,409);
+ await aiWrite('review',{runId,decision:'approved',markCurrent:true,body:'Correcto.'});
+ await aiWrite('request',{baseRunId:runId,body:'Agregá las preguntas abiertas.'});
+ aiView=await web(aiPath) as AIView;
+ if(aiView.runs.length!==1||aiView.runs[0].agent.connectionId!=='token:key'||aiView.requests[1].target?.sessionId!=='qa-session'||aiView.artifacts[0].currentVersionId!==v1.versionId)throw new Error('AI provenance/version/follow-up mismatch');
+ const secondRun=await aiRpc('claim_ai_request',{task_id:aiTask.id,requestId:aiView.requests[1].id,expected_revision:aiView.revision,expected_task_updated_at:aiView.taskUpdatedAt,agent:aiAgent,idempotency_key:'qa-ai-second'});
+ await aiRpc('attach_ai_artifact',{task_id:aiTask.id,runId:secondRun.runId,attachmentId:aiFile.id,name:'Propuesta QA',artifactId:v1.artifactId,baseVersionId:v1.versionId,changes:'Preguntas separadas.',idempotency_key:'qa-ai-v2'});
+ await aiRpc('complete_ai_execution',{task_id:aiTask.id,runId:secondRun.runId,summary:'Segunda versión.',idempotency_key:'qa-ai-complete2'});
+ const aiUntouched=await web('/api/tasks/'+aiTask.id) as {name:string;description:string|null;statusId:string};
+ if(aiUntouched.name!=='AI isolated fixture'||aiUntouched.description!=='Original description'||aiUntouched.statusId!=='st')throw new Error('AI result changed task content');
+ await aiWrite('configure',{enabled:false,prompt:'Prepará un documento y dejalo pendiente de revisión.'});
+ const noAuthAi=await mf.dispatchFetch('https://site.test'+aiPath);if(noAuthAi.status!==401)throw new Error('Anonymous AI history exposed');
+ console.log('Compiled AI context, exclusive claim, question/reply, Drive versioning, idempotency, protected history, review, same-agent/session follow-up and preserved task state passed');
  // Bulk status batches preserve intent, reject stale snapshots and retain one operation ID.
  await db.prepare("INSERT INTO Status(id,listId,name,type) VALUES('bulk-done','l','Done','DONE')").run();
  const batchA=await web('/api/tasks','POST',{listId:'l',name:'Bulk A'},201) as {id:string};

@@ -32,6 +32,7 @@ export async function readJson<T>(req: Request, schema: ZodType<T>): Promise<T> 
 
 /** Normalize any thrown value into a JSON error response. */
 export function handleError(e: unknown): NextResponse {
+  if(e instanceof Error&&e.message.includes('AI_HISTORY_ATTACHMENT'))return NextResponse.json({error:'El archivo pertenece al historial de IA. Agregá una nueva versión y conservá el original.'},{status:409});
   if (e instanceof ApiError || e instanceof AccessError) {
     return NextResponse.json({ error: e.message }, { status: e.status });
   }

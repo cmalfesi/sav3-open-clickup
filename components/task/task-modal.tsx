@@ -1,6 +1,7 @@
 "use client";
 
 import {ParentTaskLink} from "./parent-task-link";
+import {AiPrompt,AiWorkPanel,useTaskAi} from './ai-work';
 import {ReminderControl} from "./reminder-control";
 import {TaskExpandButton,taskWindowClass} from './task-window';
 import {putSavedTask,subtaskDeleteOptions} from "@/lib/task-cache";
@@ -64,6 +65,7 @@ export function TaskModal({
   onOpenTask?: (id: string, listId?: string) => void;
 }) {
   const qc = useQueryClient();
+  const ai = useTaskAi(taskId);
   const [expanded,setExpanded]=useState(false);
   const [reminderTask,setReminderTask]=useState<string|null>(null);
   const dependenciesRef=useRef<HTMLElement>(null),fieldsRef=useRef<HTMLDivElement>(null);
@@ -111,7 +113,7 @@ export function TaskModal({
           onEscapeKeyDown={e=>{if(expanded){e.preventDefault();setExpanded(false);}}}
           aria-describedby={undefined}
         >
-          <Dialog.Title className="sr-only">Task details</Dialog.Title>
+          <Dialog.Title className="sr-only">{task?.name??'Task details'}</Dialog.Title>
 
           {isLoading || !task ? (
             <>
@@ -121,7 +123,7 @@ export function TaskModal({
           ) : (
             <>
               {/* header */}
-              <div className="flex items-center gap-2 border-b border-cu-border px-4 py-2.5">
+              <div className="flex shrink-0 items-center gap-2 border-b border-cu-border px-4 py-2.5">
                 <StatusControl
                   current={task.status}
                   statuses={task.list.statuses}
@@ -143,12 +145,15 @@ export function TaskModal({
 
               <div key={task.id} className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
                 {/* main */}
-                <div className="flex min-w-0 flex-none flex-col p-4 md:flex-1 md:overflow-y-auto md:p-6">
+                <div data-task-scroll className="flex min-w-0 flex-none flex-col px-4 pb-4 md:flex-1 md:overflow-y-auto md:px-6 md:pb-6">
+                  <div className="pt-3"><AiPrompt controller={ai}/></div>
+                  <div data-task-sticky-title className="sticky top-0 z-20 -mx-4 shrink-0 border-b border-cu-border bg-cu-panel px-4 py-3 md:-mx-6 md:px-6">
                   <TitleField
                     key={taskUpdate.isError ? taskUpdate.submittedAt : "title"}
                     value={task.name}
                     onSave={(name) => update.mutate({ name })}
                   />
+                  </div>
 
                   <div className="mt-3">
                     <div className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-cu-text-secondary">
@@ -164,6 +169,8 @@ export function TaskModal({
                       onBlur={(description) => taskUpdate.mutateAsync({taskId,patch:{description}})}
                     />
                   </div>
+
+                  <AiWorkPanel controller={ai}/>
 
                   {/* subtasks */}
                   <section className="mt-6">
@@ -350,14 +357,15 @@ function TaskModalSkeleton() {
 }
 
 function TitleField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
-  const [v, setV] = useState(value);
+  const [v, setV] = useState<string|null>(null);
   return (
     <textarea
-      value={v}
+      aria-label="Título de la tarea"
+      value={v??value}
       onChange={(e) => setV(e.target.value)}
-      onBlur={() => v.trim() && v !== value && onSave(v.trim())}
+      onBlur={() => {if(v!==null&&v.trim()&&v.trim()!==value)onSave(v.trim());setV(null);}}
       rows={1}
-      className="w-full shrink-0 resize-none text-2xl font-semibold text-cu-text outline-none placeholder:text-cu-text-tertiary"
+      className="block max-h-24 min-h-8 w-full shrink-0 resize-none rounded bg-cu-panel text-xl font-semibold text-cu-text placeholder:text-cu-text-tertiary focus-visible:outline-2 focus-visible:outline-cu-purple md:text-2xl [field-sizing:content]"
       placeholder="Task name"
     />
   );
@@ -386,6 +394,7 @@ function activityText(
   const d = (a.data ?? {}) as Record<string, unknown>;
   const names = (ids: unknown) => (Array.isArray(ids) ? ids.map((id) => memberName(String(id))).join(", ") : "");
   switch (a.type) {
+    case "ai_work": return d.actorKind==='agent' ? `conexión de IA: ${String(d.operation??'actualizó el trabajo')}` : `actualizó Trabajo con IA (${String(d.operation??'cambio')})`;
     case "description_changed": return "actualizó la descripción";
     case "tags_changed": return "cambió las etiquetas";
     case "watchers_changed": return "cambió los seguidores";
