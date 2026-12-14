@@ -78,6 +78,7 @@ describe('Trabajo con IA: persistence and real MCP contract', () => {
     expect((replies.messages as { kind: string }[]).some(m => m.kind === 'reply')).toBe(true);
     const file = await holder.client!.attachment.create({ data: { taskId, name: 'propuesta.md', url: '/api/files/f1', size: 30, mime: 'text/markdown', uploadedById: 'owner' } });
     const artifact = await change(agent, command('artifact', { runId: run.runId, attachmentId: file.id, name: file.name, changes: 'Primera versión.' }));
+    await expect(holder.db!.prepare('DELETE FROM Attachment WHERE id=?').bind(file.id).run()).rejects.toThrow(/AI_HISTORY_ATTACHMENT/);
     const finish = command('complete', { runId: run.runId, summary: 'Documento listo.', limitations: 'Falta confirmar responsable técnico.' });
     await change(agent, finish); const notices = await holder.client!.notification.count({ where: { taskId } });
     await change(agent, finish); expect(await holder.client!.notification.count({ where: { taskId } })).toBe(notices);

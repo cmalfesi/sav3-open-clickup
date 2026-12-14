@@ -99,6 +99,7 @@ async function validateReferences(db: D1Database, command: AiCommand, taskId: st
     const r = await db.prepare('SELECT id FROM Attachment WHERE id=? AND taskId=?').bind(id, taskId).first();
     if (!r) throw new AccessError(400, 'Un adjunto no existe o pertenece a otra tarea. Subilo primero a esta tarea.');
   }
+  return ids;
 }
 export async function mutateAiWork(db: D1Database, a: Actor, taskId: string, raw: unknown):Promise<Record<string,unknown>&{taskId:string;revision:number;replayed?:boolean}> {
   assertWrite(a, taskId);
@@ -109,7 +110,7 @@ export async function mutateAiWork(db: D1Database, a: Actor, taskId: string, raw
   if (receipt) { if (receipt.hash !== fingerprint) throw new AccessError(409, 'La clave de idempotencia ya se usó con otro pedido.'); return { taskId, ...receipt.result, revision, replayed: true }; }
   if (command.expected_revision !== undefined && command.expected_revision !== revision) throw new AccessError(409, 'La tarea de IA cambió en otra sesión. Actualizá antes de continuar. Tu texto se conserva.');
   if (command.action === 'claim' && command.expected_revision === undefined) throw new AccessError(400, 'Leé el contexto y enviá expected_revision antes de tomar el pedido.');
-  await validateReferences(db, command, taskId);
+  const attachmentIds=await validateReferences(db, command, taskId);
   const settings = await aiSettings(db);
   if (command.action === 'configure' && command.reviewerId) {
     const reviewer = await accessFor(db, command.reviewerId, await resourceGraph(db));
@@ -131,7 +132,7 @@ export async function mutateAiWork(db: D1Database, a: Actor, taskId: string, raw
   const writeKey = randomUUID(), auditData = JSON.stringify({ source: a.channel ?? 'web', operation: 'ai.' + command.action, actorKind: agentCaller(a) ? 'agent' : 'human', connectionId: connectionId(a), requestedBy,agentName:execution?.agent.name??null,sessionId:execution?.agent.sessionId??null, ...changed.result });
   const writes = [
     db.prepare('INSERT OR IGNORE INTO AiTaskWork(taskId,document,revision,writeKey,updatedAt) VALUES(?,?,0,?,?)').bind(taskId, JSON.stringify(emptyAiWork()), 'initial', now),
-    db.prepare('UPDATE AiTaskWork SET document=?,revision=?,writeKey=?,updatedAt=? WHERE taskId=? AND revision=? AND (? IS NULL OR EXISTS(SELECT 1 FROM Task t WHERE t.id=AiTaskWork.taskId AND t.updatedAt=?))').bind(serialized, nextRevision, writeKey, now, taskId, revision,claimClock?.updatedAt??null,claimClock?.updatedAt??null),
+    db.prepare('UPDATE AiTaskWork SET document=?,revision=?,writeKey=?,updatedAt=? WHERE taskId=? AND revision=? AND (? IS NULL OR EXISTS(SELECT 1 FROM Task t WHERE t.id=AiTaskWork.taskId AND t.updatedAt=?)) AND NOT EXISTS(SELECT 1 FROM json_each(?) ref WHERE NOT EXISTS(SELECT 1 FROM Attachment f WHERE f.id=ref.value AND f.taskId=AiTaskWork.taskId))').bind(serialized, nextRevision, writeKey, now, taskId, revision,claimClock?.updatedAt??null,claimClock?.updatedAt??null,JSON.stringify(attachmentIds)),
     db.prepare("INSERT INTO Activity(id,taskId,userId,type,data,createdAt) SELECT ?,taskId,?,'ai_work',?,? FROM AiTaskWork WHERE taskId=? AND writeKey=?").bind(randomUUID(), a.user.id, auditData, new Date(now).toISOString(), taskId, writeKey),
     db.prepare('INSERT INTO AccessAudit(id,actorId,action,targetId,createdAt) SELECT ?,?,?,taskId,? FROM AiTaskWork WHERE taskId=? AND writeKey=?').bind(randomUUID(), a.user.id, 'ai.' + command.action, now, taskId, writeKey),
     db.prepare('INSERT INTO ChangeEvent(taskId,listId,actorId,clientId,createdAt) SELECT ?,?,?,?,? FROM AiTaskWork WHERE taskId=? AND writeKey=?').bind(taskId, task.listId, a.user.id, a.clientId ?? null, now, taskId, writeKey),

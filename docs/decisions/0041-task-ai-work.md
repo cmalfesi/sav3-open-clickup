@@ -15,7 +15,7 @@ Prisma transactions, which the D1 adapter does not support.
 The aggregate is bounded at 900 KB with an explicit error; no history/receipts are
 silently pruned. Attachments are stored separately. Continue large work in a
 subtask; a future normalized event store can remove the aggregate-size bound.
-References from AI history protect attachments against normal deletion. Backups
+References from AI history protect attachments against normal deletion. The CAS validates attachment existence inside the write, and the migration adds a delete trigger to close the concurrent attach/delete race; preserve that hand-authored trigger in later migrations. Backups
 include the aggregate; restore disables execution and pauses pending requests.
 
 ## Execution contract
