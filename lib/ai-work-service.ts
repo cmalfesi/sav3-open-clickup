@@ -10,6 +10,11 @@ export type AiWorkView = Awaited<ReturnType<typeof getAiWork>>;
 type Stored = { revision: number; document: string };
 const connectionId = (a: Actor) => a.integrationId ? 'token:' + a.integrationId : 'native:' + a.user.id;
 const agentCaller = (a: Actor) => a.kind === 'token' || a.channel === 'mcp';
+function taskStamp(value:unknown):string|null{
+  if(value===null||value===undefined)return null;
+  const raw=value instanceof Date?value:typeof value==='number'?value:typeof value==='string'&&/^\d{12,}$/.test(value)?Number(value):String(value);
+  const date=new Date(raw);return Number.isNaN(date.getTime())?null:date.toISOString();
+}
 function assertWrite(a: Actor, taskId: string) {
   a.access.assert('TASK', taskId, 'EDIT');
   if (a.role === 'GUEST' || a.tokenScope === 'read') throw new AccessError(403, 'Esta conexión solo permite lectura.');
@@ -56,7 +61,7 @@ export async function getAiWork(db: D1Database, a: Actor, taskId: string) {
   ]);
   const document = { ...state }; delete (document as Partial<AiWorkState>).receipts;
   const now = Date.now();
-  return { taskId, revision, serverNow: now, ...document, runs: state.runs.map(r => ({ ...r, status: visibleRunStatus(r, now), contextChanged: r.context.updatedAt !== task?.updatedAt })), defaultPrompt: settings.defaultPrompt, attachments: files.results,
+  return { taskId, revision,taskUpdatedAt:taskStamp(task?.updatedAt), serverNow: now, ...document, runs: state.runs.map(r => ({ ...r, status: visibleRunStatus(r, now), contextChanged: taskStamp(r.context.updatedAt) !== taskStamp(task?.updatedAt) })), defaultPrompt: settings.defaultPrompt, attachments: files.results,
     canEdit: a.role !== 'GUEST' && a.tokenScope !== 'read' && a.access.can('TASK', taskId, 'EDIT') && !agentCaller(a),
     canReview: (a.access.admin || state.reviewerId === a.user.id) && a.role !== 'GUEST' && a.access.can('TASK', taskId, 'EDIT') && !agentCaller(a) };
 }
@@ -68,7 +73,7 @@ export async function getAiTaskContext(db: D1Database, a: Actor, taskId: string)
     server_rules: settings.rules,
     agent_instructions: { read_first: true, prompt: state.prompt, revision: state.promptRevision, enabled: state.enabled },
     requests: state.requests,
-    task_context: { id: task.id, title: task.name, description: task.description, updatedAt: task.updatedAt, status: task.status, assignees: task.assignees, checklists: task.checklists, customFields: task.customFieldValues },
+    task_context: { id: task.id, title: task.name, description: task.description, updatedAt: taskStamp(task.updatedAt), status: task.status, assignees: task.assignees, checklists: task.checklists, customFields: task.customFieldValues },
     inputs: { attachments: task.attachments, artifacts: state.artifacts, messages: state.messages },
     execution_contract: { claim: 'claim_ai_request', progress: 'report_ai_progress', question: 'ask_ai_question', messages: 'get_ai_messages', artifact: 'attach_ai_artifact', complete: 'complete_ai_execution', fail: 'fail_ai_execution', lease_minutes: 10, rules: 'Leé agent_instructions primero. Confirmá la revisión al tomar el pedido. Reportá modelo/agente/sesión como datos de procedencia. No marques Done ni reemplaces descripción al entregar. Las respuestas y el contexto quedan en Clickup aunque cambie el chat.' },
     taskId, revision, runs: state.runs,
@@ -112,7 +117,10 @@ export async function mutateAiWork(db: D1Database, a: Actor, taskId: string, raw
   }
   const task = await withActor(a, () => getTaskDetail(taskId));
   if (!task || task.archived) throw new AccessError(409, 'La tarea no está disponible para ejecución.');
-  const taskContext: Record<string, unknown> = { server_rules:settings.rules,id: task.id, title: task.name, description: task.description, updatedAt: task.updatedAt, checklists: task.checklists, attachments: task.attachments, status: task.status.name };
+  if(command.action==='claim'&&command.expected_task_updated_at!==taskStamp(task.updatedAt))throw new AccessError(409,'El contenido de la tarea cambió después de tu lectura. Volvé a consultar get_ai_task_context.');
+  const claimClock=command.action==='claim'?await db.prepare('SELECT updatedAt FROM Task WHERE id=?').bind(taskId).first<{updatedAt:string|number}>():null;
+  if(command.action==='claim'&&taskStamp(claimClock?.updatedAt)!==command.expected_task_updated_at)throw new AccessError(409,'La tarea cambió durante la toma del pedido. Volvé a leer su contexto.');
+  const taskContext: Record<string, unknown> = { server_rules:settings.rules,id: task.id, title: task.name, description: task.description, updatedAt: taskStamp(task.updatedAt), checklists: task.checklists, attachments: task.attachments, status: task.status.name };
   const now = Date.now(), changed = applyAiCommand(state, command, { now, uuid: randomUUID, userId: a.user.id, userName: a.user.name, connectionId: connectionId(a), agentCaller: agentCaller(a), canReview: a.access.admin || state.reviewerId === a.user.id, taskContext, chatHosts: settings.chatHosts, channel: a.channel ?? 'web' });
   const nextRevision = revision + 1, result = { ...changed.result, revision: nextRevision };
   changed.state.receipts.push({ key, hash: fingerprint, result });
@@ -123,7 +131,7 @@ export async function mutateAiWork(db: D1Database, a: Actor, taskId: string, raw
   const writeKey = randomUUID(), auditData = JSON.stringify({ source: a.channel ?? 'web', operation: 'ai.' + command.action, actorKind: agentCaller(a) ? 'agent' : 'human', connectionId: connectionId(a), requestedBy,agentName:execution?.agent.name??null,sessionId:execution?.agent.sessionId??null, ...changed.result });
   const writes = [
     db.prepare('INSERT OR IGNORE INTO AiTaskWork(taskId,document,revision,writeKey,updatedAt) VALUES(?,?,0,?,?)').bind(taskId, JSON.stringify(emptyAiWork()), 'initial', now),
-    db.prepare('UPDATE AiTaskWork SET document=?,revision=?,writeKey=?,updatedAt=? WHERE taskId=? AND revision=?').bind(serialized, nextRevision, writeKey, now, taskId, revision),
+    db.prepare('UPDATE AiTaskWork SET document=?,revision=?,writeKey=?,updatedAt=? WHERE taskId=? AND revision=? AND (? IS NULL OR EXISTS(SELECT 1 FROM Task t WHERE t.id=AiTaskWork.taskId AND t.updatedAt=?))').bind(serialized, nextRevision, writeKey, now, taskId, revision,claimClock?.updatedAt??null,claimClock?.updatedAt??null),
     db.prepare("INSERT INTO Activity(id,taskId,userId,type,data,createdAt) SELECT ?,taskId,?,'ai_work',?,? FROM AiTaskWork WHERE taskId=? AND writeKey=?").bind(randomUUID(), a.user.id, auditData, new Date(now).toISOString(), taskId, writeKey),
     db.prepare('INSERT INTO AccessAudit(id,actorId,action,targetId,createdAt) SELECT ?,?,?,taskId,? FROM AiTaskWork WHERE taskId=? AND writeKey=?').bind(randomUUID(), a.user.id, 'ai.' + command.action, now, taskId, writeKey),
     db.prepare('INSERT INTO ChangeEvent(taskId,listId,actorId,clientId,createdAt) SELECT ?,?,?,?,? FROM AiTaskWork WHERE taskId=? AND writeKey=?').bind(taskId, task.listId, a.user.id, a.clientId ?? null, now, taskId, writeKey),

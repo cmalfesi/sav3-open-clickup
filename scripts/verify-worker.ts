@@ -53,7 +53,7 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  const aiPath='/api/tasks/'+aiTask.id+'/ai';
  const aiWrite=(action:string,data:Record<string,unknown>={})=>web(aiPath,'POST',{action,idempotency_key:crypto.randomUUID(),...data});
  await aiWrite('configure',{enabled:true,prompt:'Prepará un documento y dejalo pendiente de revisión.'});
- type AIView={revision:number;requests:{id:string;status:string;target:{sessionId:string}|null}[];runs:{id:string;status:string;review:string;agent:{connectionId:string}}[];artifacts:{id:string;currentVersionId:string|null;versions:{id:string}[]}[];messages:{kind:string}[]};
+ type AIView={revision:number;taskUpdatedAt:string;requests:{id:string;status:string;target:{sessionId:string}|null}[];runs:{id:string;status:string;review:string;agent:{connectionId:string}}[];artifacts:{id:string;currentVersionId:string|null;versions:{id:string}[]}[];messages:{kind:string}[]};
  const aiRpc=async(name:string,args:Record<string,unknown>,expectError=false)=>{
   const response=await mf.dispatchFetch('https://site.test/api/integrations/mcp',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})});
   const rpc=await response.json() as {result:{isError?:boolean;content:{text:string}[]}};
@@ -64,7 +64,7 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  if(Object.keys(aiContext)[0]!=='server_rules'||Object.keys(aiContext)[1]!=='agent_instructions')throw new Error('AI first-read context order missing');
  const aiAgent={id:'qa-agent',name:'QA external client',provider:'QA',model:'Fixture',sessionId:'qa-session',chatUrl:'https://chatgpt.com/c/qa-session',delivery:'poll',canResumeSession:true};
  let aiView=await web(aiPath) as AIView;
- const claimed=await aiRpc('claim_ai_request',{task_id:aiTask.id,requestId:aiView.requests[0].id,expected_revision:aiView.revision,agent:aiAgent,idempotency_key:'qa-ai-claim'});
+ const claimed=await aiRpc('claim_ai_request',{task_id:aiTask.id,requestId:aiView.requests[0].id,expected_revision:aiView.revision,expected_task_updated_at:aiView.taskUpdatedAt,agent:aiAgent,idempotency_key:'qa-ai-claim'});
  const runId=String(claimed.runId);
  const aiTool=(name:string,data:Record<string,unknown>={})=>aiRpc(name,{task_id:aiTask.id,runId,idempotency_key:crypto.randomUUID(),...data});
  await aiTool('ask_ai_question',{body:'¿Qué formato necesitás?'});
@@ -80,7 +80,7 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  await aiWrite('request',{baseRunId:runId,body:'Agregá las preguntas abiertas.'});
  aiView=await web(aiPath) as AIView;
  if(aiView.runs.length!==1||aiView.runs[0].agent.connectionId!=='token:key'||aiView.requests[1].target?.sessionId!=='qa-session'||aiView.artifacts[0].currentVersionId!==v1.versionId)throw new Error('AI provenance/version/follow-up mismatch');
- const secondRun=await aiRpc('claim_ai_request',{task_id:aiTask.id,requestId:aiView.requests[1].id,expected_revision:aiView.revision,agent:aiAgent,idempotency_key:'qa-ai-second'});
+ const secondRun=await aiRpc('claim_ai_request',{task_id:aiTask.id,requestId:aiView.requests[1].id,expected_revision:aiView.revision,expected_task_updated_at:aiView.taskUpdatedAt,agent:aiAgent,idempotency_key:'qa-ai-second'});
  await aiRpc('attach_ai_artifact',{task_id:aiTask.id,runId:secondRun.runId,attachmentId:aiFile.id,name:'Propuesta QA',artifactId:v1.artifactId,baseVersionId:v1.versionId,changes:'Preguntas separadas.',idempotency_key:'qa-ai-v2'});
  await aiRpc('complete_ai_execution',{task_id:aiTask.id,runId:secondRun.runId,summary:'Segunda versión.',idempotency_key:'qa-ai-complete2'});
  const aiUntouched=await web('/api/tasks/'+aiTask.id) as {name:string;description:string|null;statusId:string};

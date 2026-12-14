@@ -17,7 +17,7 @@ export const aiCommandSchema = z.discriminatedUnion('action', [
   z.object({ ...base, action: z.literal('configure'), enabled: z.boolean(), prompt: z.string().max(30000), expected_prompt_revision: z.number().int().min(0).optional(), reviewerId: id.nullable().optional() }).strict(),
   z.object({ ...base, action: z.literal('request'), body, baseRunId: id.nullable().optional(), attachmentIds: z.array(id).max(20).default([]) }).strict(),
   z.object({ ...base, action: z.literal('reply'), runId: id, body, attachmentIds: z.array(id).max(20).default([]) }).strict(),
-  z.object({ ...base, action: z.literal('claim'), requestId: id, agent: agentSchema }).strict(),
+  z.object({ ...base, action: z.literal('claim'), requestId: id, expected_task_updated_at:z.string().datetime(), agent: agentSchema }).strict(),
   z.object({ ...base, action: z.literal('progress'), runId: id, body }).strict(),
   z.object({ ...base, action: z.literal('question'), runId: id, body }).strict(),
   z.object({ ...base, action: z.literal('messages'), runId: id, cursor: z.number().int().min(0).default(0) }).strict(),

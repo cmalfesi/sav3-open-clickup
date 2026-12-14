@@ -81,7 +81,7 @@ function AiPromptEditor({ controller: c, data }: { controller: AiController; dat
 export function AiWorkPanel({ controller: c }: { controller: AiController }) {
   const [tab, setTab] = useState('runs'), [selectedId, setSelectedId] = useState<string | null>(null), [manual, setManual] = useState(false);
   const d = c.data;
-  if (!d || (!d.enabled && !d.runs.length && !d.requests.length)) return null;
+  if (!d || ((!d.enabled || !d.prompt.trim()) && !d.runs.length && !d.requests.length)) return null;
   const selected = d.runs.find(r => r.id === selectedId) ?? d.runs.at(-1), pending = d.requests.filter(r => ['queued', 'paused'].includes(r.status));
   return <section className="mt-6" aria-label="Trabajo con IA">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-cu-purple"/>Trabajo con IA</h3>{c.busy && <span role="status" className="flex items-center gap-1 text-xs text-cu-text-secondary"><LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none"/>Guardando…</span>}</div>

@@ -28,7 +28,7 @@ the original connection, agent and session; switching requires human reassignmen
 Generic existing task APIs retain their existing ACL; the AI tools do not grant
 any additional generic or external-service permission.
 
-Claims capture a prompt/context snapshot. The 10-minute renewable lease applies
+Claims capture a prompt/context snapshot and require both the AI revision and the task timestamp; the D1 CAS also checks the captured task clock. The 10-minute renewable lease applies
 to running work. Human questions can wait without expiring; replies are confirmed
 by the executor's message query. Completion cannot alter title, description,
 assignees or task status. Results wait for human review and version activation.

@@ -20,7 +20,7 @@ const agentInfo = { id: 'docs-agent', name: 'Agente documentación', provider: '
 const command = (action: string, rest: Record<string, unknown> = {}) => ({ action, idempotency_key: randomUUID(), ...rest });
 const change = (actor: Actor, body: unknown) => mutateAiWork(holder.db!, actor, taskId, body);
 async function enable() { await change(web, command('configure', { enabled: true, prompt: 'Prepará un documento y dejalo para revisión.' })); }
-async function claim() { const d = await getAiWork(holder.db!, agent, taskId); const result=await change(agent, command('claim', { requestId: d.requests.find(q => q.status === 'queued')!.id, expected_revision: d.revision, agent: agentInfo })); if(typeof result.runId!=='string')throw new Error('Missing execution ID'); return {runId:result.runId,revision:result.revision}; }
+async function claim() { const d = await getAiWork(holder.db!, agent, taskId); const result=await change(agent, command('claim', { requestId: d.requests.find(q => q.status === 'queued')!.id, expected_revision: d.revision, expected_task_updated_at:d.taskUpdatedAt, agent: agentInfo })); if(typeof result.runId!=='string')throw new Error('Missing execution ID'); return {runId:result.runId,revision:result.revision}; }
 beforeAll(async () => {
   mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('ok')}}", compatibilityDate: '2026-05-15', d1Databases: { DB: 'ai-work' } });
   holder.db = await mf.getD1Database('DB');
@@ -58,12 +58,12 @@ describe('Trabajo con IA: persistence and real MCP contract', () => {
   }, 15000);
   it('requires context revision and only one concurrent agent can claim, with durable replay', async () => {
     await enable(); const d = await getAiWork(holder.db!, web, taskId);
-    await expect(change(agent, command('claim', { requestId: d.requests[0].id, agent: agentInfo }))).rejects.toMatchObject({ status: 400 });
-    const c = command('claim', { requestId: d.requests[0].id, expected_revision: d.revision, agent: agentInfo });
+    await expect(change(agent, command('claim', { requestId: d.requests[0].id, expected_task_updated_at:d.taskUpdatedAt, agent: agentInfo }))).rejects.toMatchObject({ status: 400 });
+    const c = command('claim', { requestId: d.requests[0].id, expected_revision: d.revision, expected_task_updated_at:d.taskUpdatedAt, agent: agentInfo });
     const responses = await Promise.allSettled([change(agent, c), change(agent, { ...c, idempotency_key: randomUUID() })]);
     expect(responses.filter(r => r.status === 'fulfilled')).toHaveLength(1);
     const success = responses.find(r => r.status === 'fulfilled') as PromiseFulfilledResult<Record<string, unknown>>;
-    const v = await getAiWork(holder.db!, web, taskId); expect(v.runs).toHaveLength(1); expect(v.runs[0].agent.ownerId).toBe('owner');
+    const v = await getAiWork(holder.db!, web, taskId); expect(v.runs).toHaveLength(1); expect(v.runs[0].contextChanged).toBe(false); expect(v.runs[0].agent.ownerId).toBe('owner');
     // Replay the winning request exactly; either racing payload may have won.
     const receipt = JSON.parse((await holder.db!.prepare('SELECT document FROM AiTaskWork WHERE taskId=?').bind(taskId).first<{ document: string }>())!.document).receipts.at(-1) as { key: string };
     const winning = { ...c, idempotency_key: receipt.key.split(':').at(-1) };
@@ -87,8 +87,8 @@ describe('Trabajo con IA: persistence and real MCP contract', () => {
     await change(web, command('request', { body: 'Separá las preguntas abiertas.', baseRunId: run.runId }));
     let d = await getAiWork(holder.db!, web, taskId); const q = d.requests.at(-1)!;
     expect(q.target?.sessionId).toBe('chat-123');
-    await expect(change({ ...agent, integrationId: 'other-connection' }, command('claim', { requestId: q.id, expected_revision: d.revision, agent: agentInfo }))).rejects.toMatchObject({ status: 403 });
-    await expect(change(agent, command('claim', { requestId: q.id, expected_revision: d.revision, agent: { ...agentInfo, sessionId: 'new-session' } }))).rejects.toMatchObject({ status: 409 });
+    await expect(change({ ...agent, integrationId: 'other-connection' }, command('claim', { requestId: q.id, expected_revision: d.revision, expected_task_updated_at:d.taskUpdatedAt, agent: agentInfo }))).rejects.toMatchObject({ status: 403 });
+    await expect(change(agent, command('claim', { requestId: q.id, expected_revision: d.revision, expected_task_updated_at:d.taskUpdatedAt, agent: { ...agentInfo, sessionId: 'new-session' } }))).rejects.toMatchObject({ status: 409 });
     const second = await claim();
     await change(agent, command('artifact', { runId: second.runId, attachmentId: file.id, name: file.name, artifactId: artifact.artifactId, baseVersionId: artifact.versionId, changes: 'Preguntas separadas.' }));
     await change(agent, command('complete', { runId: second.runId, summary: 'Versión 2 lista.' }));
@@ -107,6 +107,7 @@ describe('Trabajo con IA: persistence and real MCP contract', () => {
     const route = await aiWorkRoute(new Request(`https://site.test/api/tasks/${taskId}/ai`), holder.db!, null); expect(route!.status).toBe(401);
     const csrf = await aiWorkRoute(new Request(`https://site.test/api/tasks/${taskId}/ai`, { method: 'POST', headers: { Origin: 'https://other.test' }, body: '{}' }), holder.db!, web); expect(csrf!.status).toBe(403);
   }, 15000);
+  it('requires a fresh task-context timestamp when a human changed the task before claim',async()=>{await enable();const d=await getAiWork(holder.db!,web,taskId);await holder.client!.task.update({where:{id:taskId},data:{description:'New content',updatedAt:new Date(Date.now()+1000)}});await expect(change(agent,command('claim',{requestId:d.requests[0].id,expected_revision:d.revision,expected_task_updated_at:d.taskUpdatedAt,agent:agentInfo}))).rejects.toMatchObject({status:409});expect((await getAiWork(holder.db!,web,taskId)).runs).toHaveLength(0);await claim();const fresh=await getAiWork(holder.db!,web,taskId);expect(fresh.runs[0].contextChanged).toBe(false);expect(fresh.runs[0].context.description).toBe('New content');},15000);
   it('preserves history and prompt when disabled and rejects new writes but permits cancellation acknowledgement', async () => {
     await enable(); const run = await claim(); await change(web, command('configure', { enabled: false, prompt: 'Preservado' }));
     let d = await getAiWork(holder.db!, web, taskId); expect(d.runs[0].status).toBe('cancelled'); expect(d.prompt).toBe('Preservado');
@@ -130,7 +131,7 @@ describe('Trabajo con IA: persistence and real MCP contract', () => {
     await saveAiSettings(holder.db!, web, { ...settings.settings, defaultPrompt: 'Nuevo predeterminado.' }, settings.revision);
     const d = await getAiWork(holder.db!, web, taskId); expect(d.defaultPrompt).toBe('Nuevo predeterminado.'); expect(d.prompt).not.toBe(d.defaultPrompt);
     const again = await getAiSettings(holder.db!, web); await saveAiSettings(holder.db!, web, again.settings, again.revision);
-    await expect(change(agent, command('claim', { requestId: d.requests[0].id, expected_revision: d.revision, agent: { ...agentInfo, chatUrl: 'https://chatgpt.com/c/x?token=secret' } }))).rejects.toMatchObject({ status: 400 });
+    await expect(change(agent, command('claim', { requestId: d.requests[0].id, expected_revision: d.revision, expected_task_updated_at:d.taskUpdatedAt, agent: { ...agentInfo, chatUrl: 'https://chatgpt.com/c/x?token=secret' } }))).rejects.toMatchObject({ status: 400 });
     await expect(saveAiSettings(holder.db!, agent, settings.settings, again.revision)).rejects.toMatchObject({ status: 403 });
     const manual = await change(web, command('manual', { agent: agentInfo, summary: 'Registrado manualmente.', attachmentIds: [] }));
     expect((await getAiWork(holder.db!, web, taskId)).runs.find(r => r.id === manual.runId)?.source).toBe('manual');

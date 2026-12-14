@@ -476,7 +476,7 @@ does not replace task-specific instructions.
 
 The LLM runs externally. Ask a connected write-enabled agent to use
 `list_ai_requests`, read `get_ai_task_context`, and call `claim_ai_request` with
-the returned revision. The agent identifies its real connection, agent, reported
+the returned revision and `task_context.updatedAt`. The agent identifies its real connection, agent, reported
 model and optional session/chat link. It can report progress, ask questions,
 receive replies, version task uploads/Drive references and deliver a result.
 Lease renewal is needed within 10 minutes while running; human questions can wait.

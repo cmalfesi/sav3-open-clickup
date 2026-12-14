@@ -281,7 +281,7 @@ La UI requiere además operaciones para configurar IA, enviar mensajes, revisar,
 ### Semántica mínima
 
 - Todas las mutaciones tienen clave de idempotencia; un reintento no crea dos ejecuciones, mensajes ni versiones.
-- `claim_ai_request` exige revisión esperada de la solicitud y del contexto. Si cambió, devuelve conflicto y contexto actualizado.
+- `claim_ai_request` exige `expected_revision` y `expected_task_updated_at` (la fecha ISO de `task_context.updatedAt`) para validar la solicitud y el contexto. Si cambió, devuelve conflicto y contexto actualizado.
 - Una solicitud solo puede tener una ejecución activa. Las solicitudes de una misma tarea se ejecutan en serie en la primera entrega.
 - La reserva identifica conexión, agente, ejecución y vencimiento. Su posesión no reemplaza la validación de permisos.
 - El resultado exige resumen, estado real, referencias válidas y pendientes/limitaciones. Los entregables obligatorios dependen del contrato de la tarea.
