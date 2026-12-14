@@ -64,6 +64,7 @@ export type TaskPatch = {
   name?: string;
   description?: string | null;
   expectedDescription?: string | null;
+  expectedStatusId?: string;
   statusId?: string;
   priority?: Priority | null;
   position?: number;
@@ -87,6 +88,7 @@ export async function updateTask(taskId: string, patch: TaskPatch, actorId?: str
     },
   });
   if (!existing) throw new Error("Task not found");
+  if(patch.expectedStatusId!==undefined&&patch.expectedStatusId!==existing.statusId)throw new AccessError(409,'El estado cambió desde que seleccionaste esta tarea. Revisá la vista antes de volver a aplicarlo.');
 
   if(patch.description!==undefined&&patch.expectedDescription!==undefined&&patch.expectedDescription!==existing.description)throw new AccessError(409,'La descripción cambió desde que la abriste. Conservamos tu borrador; revisá la versión actual antes de volver a guardar.');
   const data: Record<string, unknown> = {};
@@ -180,13 +182,16 @@ export async function updateTask(taskId: string, patch: TaskPatch, actorId?: str
   }
 
   const task = await prisma.task.update({
-    where: { id: taskId, ...(patch.description!==undefined&&patch.expectedDescription!==undefined?{description:patch.expectedDescription}:{}) },
+    where: { id: taskId, ...(patch.expectedStatusId!==undefined?{statusId:patch.expectedStatusId}:{}), ...(patch.description!==undefined&&patch.expectedDescription!==undefined?{description:patch.expectedDescription}:{}) },
     data,
+  }).catch(error=>{
+    if(patch.expectedStatusId!==undefined&&(error as {code?:string}).code==='P2025')throw new AccessError(409,'El estado cambió mientras se guardaba el lote. Revisá la tarea antes de reintentar.');
+    throw error;
   });
 
   if (activityLog.length) {
     await prisma.activity.createMany({
-      data: activityLog.map((a) => ({ taskId, userId: actorId, type: a.type, data: {...a.data,source:actorOrNull()?.channel??'web'} as Prisma.InputJsonValue })),
+      data: activityLog.map((a) => ({ taskId, userId: actorId, type: a.type, data: {...a.data,source:actorOrNull()?.channel??'web',...(actorOrNull()?.operation?{operation:actorOrNull()!.operation!.kind,operationId:actorOrNull()!.operation!.id}:{})} as Prisma.InputJsonValue })),
     });
   }
 

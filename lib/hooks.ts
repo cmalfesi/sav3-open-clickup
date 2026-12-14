@@ -8,6 +8,7 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 import { taskUpdateOptions, putSavedTask } from "./task-cache";
+import {captureBulkStatuses,type BulkInput,type BulkResult} from "./bulk-selection";
 import { apiGet, apiSend } from "@/lib/api";
 import type { ListData, TaskWithRelations, UserLite, WorkspaceTree } from "@/lib/queries";
 
@@ -237,15 +238,12 @@ export function useDuplicateTask(listId: string | undefined) {
 export function useBulk(listId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
-      ids: string[];
-      patch?: { statusId?: string; priority?: string | null; assigneeIds?: string[]; tagIds?: string[]; dueDate?: string | null; archived?: boolean };
-      customField?: {fieldId:string;value:unknown};
-      delete?: boolean;
-    }) => apiSend<{updated?:number;failed?:{id:string;error:string}[]}>("/api/tasks/bulk", "POST", input),
+    retry:false,
+    mutationFn: (input:BulkInput) => apiSend<BulkResult>("/api/tasks/bulk", "POST",captureBulkStatuses(input,qc.getQueryData<ListData>(['list',listId])?.tasks??[])),
     onSuccess:result=>{if(result.failed?.length)toast.error(`${result.updated??0} guardadas · ${result.failed.length} sin cambios: ${result.failed[0].error}`);},
-    onSettled: () => {
-      if (listId) qc.invalidateQueries({ queryKey: ["list", listId] });
+    onSettled: async () => {
+      if (listId) await qc.invalidateQueries({ queryKey: ["list", listId] });
+      await qc.invalidateQueries({queryKey:['task']});
     },
   });
 }

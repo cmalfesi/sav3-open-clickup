@@ -66,6 +66,7 @@ export type Actor = {
     permissionRevision?: string;
     sessionId?: string;
     clientId?: string;
+    operation?: {kind:"bulk";id:string};
 };
 const context = new AsyncLocalStorage<Actor>();
 export function withActor<T>(actor: Actor, fn: () => T): T { return context.run(actor, fn); }

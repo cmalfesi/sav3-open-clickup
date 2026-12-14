@@ -47,6 +47,23 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
   const r=await mf.dispatchFetch('https://site.test'+path,{method,headers:{...native,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const data=await r.json();if(r.status!==expected)throw new Error(path+' '+r.status+' '+JSON.stringify(data));return data;
  }
+ // Bulk status batches preserve intent, reject stale snapshots and retain one operation ID.
+ await db.prepare("INSERT INTO Status(id,listId,name,type) VALUES('bulk-done','l','Done','DONE')").run();
+ const batchA=await web('/api/tasks','POST',{listId:'l',name:'Bulk A'},201) as {id:string};
+ const batchB=await web('/api/tasks','POST',{listId:'l',name:'Bulk B'},201) as {id:string};
+ const firstBatch=await web('/api/tasks/bulk','POST',{ids:[batchA.id,batchB.id],patch:{statusId:'bulk-done'},expectedStatusIds:{[batchA.id]:'st',[batchB.id]:'st'}}) as {updated:number;failed:{id:string}[];operationId:string};
+ if(firstBatch.updated!==2||firstBatch.failed.length||!firstBatch.operationId)throw new Error('Bulk status batch failed');
+ const statusAudit=await db.prepare("SELECT data FROM Activity WHERE taskId=? AND type='status_changed'").bind(batchA.id).first() as {data:string}|null;
+ const audit=JSON.parse(statusAudit?.data??'{}');if(audit.operation!=='bulk'||audit.operationId!==firstBatch.operationId||audit.source!=='web')throw new Error('Bulk audit provenance missing');
+ const secondBatch=await web('/api/tasks/bulk','POST',{ids:[batchA.id],patch:{statusId:'st'},expectedStatusIds:{[batchA.id]:'bulk-done'}}) as {updated:number};
+ if(secondBatch.updated!==1)throw new Error('Second bulk selection failed');
+ const partial=await web('/api/tasks/bulk','POST',{ids:[batchA.id,batchB.id],patch:{statusId:'bulk-done'},expectedStatusIds:{[batchA.id]:'st',[batchB.id]:'st'}}) as {updated:number;failed:{id:string}[]};
+ if(partial.updated!==1||partial.failed.length!==1||partial.failed[0].id!==batchB.id)throw new Error('Stale bulk selection was not rejected per task');
+ if(((await db.prepare('SELECT statusId FROM Task WHERE id=?').bind(batchB.id).first()) as {statusId:string}|null)?.statusId!=='bulk-done')throw new Error('Stale batch changed a finished task');
+ await web('/api/tasks/bulk','POST',{ids:[batchA.id],patch:{statusId:'st'},expectedStatusIds:{}},400);
+ const noAuthBulk=await mf.dispatchFetch('https://site.test/api/tasks/bulk',{method:'POST',headers:{Origin:'https://site.test','Content-Type':'application/json'},body:JSON.stringify({ids:[batchA.id],patch:{statusId:'st'}})});
+ if(noAuthBulk.status!==401)throw new Error('Anonymous bulk write allowed');
+ console.log('Bulk status snapshot, partial conflict, batch audit, validation and anonymous ACL passed');
  // User administration and inactive assignment through the compiled router (isolated fixtures only).
  const planned=await web('/api/team/users','POST',{name:'Planning Person',email:'planning@example.test',role:'MEMBER',scopeAll:false,grants:[]},201) as {id:string};
  await web('/api/team/users','PATCH',{userId:planned.id,name:'Planning Person Updated',role:'GUEST'});

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ListData, TaskWithRelations, StatusModel, CustomFieldWithOptions } from "@/lib/queries";
-import { useUpdateTask, useCreateTask, useBulk } from "@/lib/hooks";
+import { useUpdateTask, useCreateTask } from "@/lib/hooks";
 import { useWorkspace } from "@/components/workspace-context";
 import { groupTasks, type TaskGroup } from "@/lib/grouping";
 import type { GroupBy } from "@/lib/view-state";
@@ -15,6 +15,7 @@ import { AssigneeControl } from "@/components/menus/assignee-control";
 import { DueDate } from "@/components/ui/primitives";
 import { openFieldManager } from "@/components/custom-fields/manager";
 import { CustomFieldCell } from "@/components/views/custom-field-cell";
+import {useBulkSelection} from "./use-bulk-selection";
 import { BulkBar } from "@/components/views/bulk-bar";
 import {CreatedByCell} from './created-by-cell';
 import {ColumnPicker} from './column-picker';
@@ -41,16 +42,8 @@ export function TableView({
   const { workspace, authorization } = useWorkspace();
   const members = useMemo(() => workspace.members.map((m) => m.user), [workspace.members]);
   const update = useUpdateTask(list.id);
-  const bulk = useBulk(list.id);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const toggleSelect = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const clearSelect = () => setSelected(new Set());
+  const bulk = useBulkSelection(list.id);
+  const {selected,toggle:toggleSelect,clear:clearSelect}=bulk;
 
   const groups = useMemo(
     () => groupTasks(tasks, groupBy, { statuses, members, fields: list.customFields }),
@@ -102,17 +95,18 @@ export function TableView({
       {selected.size > 0 && (
         <BulkBar
           count={selected.size}
+          pending={bulk.pending}
+          error={bulk.error}
           fields={list.customFields}
-          onField={(fieldId,value)=>bulk.mutate({ids:[...selected],customField:{fieldId,value}})}
-          onDueDate={dueDate=>bulk.mutate({ids:[...selected],patch:{dueDate}})}
-          onArchive={()=>{bulk.mutate({ids:[...selected],patch:{archived:true}});clearSelect();}}
+          onField={(fieldId,value)=>void bulk.apply({customField:{fieldId,value}})}
+          onDueDate={dueDate=>void bulk.apply({patch:{dueDate}})}
+          onArchive={()=>{void bulk.apply({patch:{archived:true}});}}
           statuses={statuses}
-          onSetStatus={(statusId) => bulk.mutate({ ids: [...selected], patch: { statusId } })}
-          onSetPriority={(priority) => bulk.mutate({ ids: [...selected], patch: { priority } })}
-          onSetAssignees={(assigneeIds) => bulk.mutate({ ids: [...selected], patch: { assigneeIds } })}
+          onSetStatus={(statusId) => void bulk.apply({ patch: { statusId } })}
+          onSetPriority={(priority) => void bulk.apply({ patch: { priority } })}
+          onSetAssignees={(assigneeIds) => void bulk.apply({ patch: { assigneeIds } })}
           onDelete={() => {
-            bulk.mutate({ ids: [...selected], delete: true });
-            clearSelect();
+            void bulk.apply({ delete: true });
           }}
           onClear={clearSelect}
         />

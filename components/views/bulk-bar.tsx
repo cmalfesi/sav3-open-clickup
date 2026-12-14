@@ -14,6 +14,7 @@ import { useWorkspace } from "@/components/workspace-context";
 
 export function BulkBar({
   count,
+  pending=false,error="",
   statuses,
   onSetStatus,
   onSetPriority,
@@ -23,6 +24,7 @@ export function BulkBar({
 }: {
   fields?: CustomFieldWithOptions[]; onField?: (fieldId:string,value:unknown)=>void; onArchive?:()=>void; onDueDate?:(value:string|null)=>void;
   count: number;
+  pending?:boolean;error?:string;
   statuses: StatusModel[];
   onSetStatus: (statusId: string) => void;
   onSetPriority: (p: Priority | null) => void;
@@ -36,7 +38,10 @@ export function BulkBar({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center">
-      <div className="pointer-events-auto flex max-w-[96vw] flex-wrap items-center gap-1 rounded-xl border border-black/20 bg-[#23262f] px-2 py-1.5 text-white shadow-2xl">
+      <div role="group" aria-label="Acciones de las tareas seleccionadas" aria-busy={pending}>
+      {pending&&<p role="status" className="mb-2 rounded bg-cu-panel px-3 py-2 text-sm text-cu-text shadow">Guardando cambios en {count} tareas…</p>}
+      {error&&<p role="alert" className="mb-2 max-w-[90vw] rounded bg-cu-panel px-3 py-2 text-sm text-cu-urgent shadow">{error}</p>}
+      <fieldset disabled={pending} className="pointer-events-auto flex max-w-[96vw] flex-wrap items-center gap-1 rounded-xl border border-black/20 bg-[#23262f] px-2 py-1.5 text-white shadow-2xl">
         <span className="flex items-center gap-1.5 px-2 text-[13px] font-medium">
           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cu-purple px-1.5 text-[11px] font-bold">
             {count}
@@ -84,6 +89,7 @@ export function BulkBar({
         <button onClick={onClear} className="rounded-lg p-1.5 hover:bg-white/10" title="Clear selection">
           <X className="h-4 w-4" />
         </button>
+      </fieldset>
       </div>
     </div>
   );

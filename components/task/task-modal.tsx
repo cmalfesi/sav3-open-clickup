@@ -442,6 +442,7 @@ function ActivityLine({
       <span className="min-w-0 flex-1 truncate">
         <span className="font-medium text-cu-text-secondary">{activity.user?.name ?? "Someone"}</span>{" "}
         {activityText(activity, statusName, memberName)}
+        {(activity.data as {operation?:string}|null)?.operation==='bulk'&&<span title={'Lote '+String((activity.data as {operationId?:string}).operationId??'')} className="ml-1 rounded bg-cu-hover px-1.5 py-0.5 text-[11px] text-cu-text-secondary">Actualización masiva</span>}
       </span>
       <span className="shrink-0">{format(new Date(activity.createdAt), "MMM d, h:mm a")}</span>
     </div>
