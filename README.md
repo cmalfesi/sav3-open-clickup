@@ -457,3 +457,11 @@ Selected creators are combined with OR, and combined with other filters with AND
 The filter works even when the column is hidden. **Sin creador registrado** selects
 legacy tasks whose creator is absent; no creator is inferred from assignees.
 Archived/disabled accounts remain attributable in existing authorized task rows.
+
+## Bulk task updates
+
+Each List/Table bulk operation uses a snapshot of the selected tasks. While it
+saves, the bar shows progress and blocks other submissions or selection changes.
+Successful tasks are deselected; failed tasks remain selected with an error.
+Status updates detect stale task states, and the activity history identifies
+bulk changes with a shared server-generated batch ID.

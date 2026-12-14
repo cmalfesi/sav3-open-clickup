@@ -128,6 +128,21 @@ describe("large lists on D1", () => {
       await holder.client!.task.delete({where:{id:created.id}});
     });
   });
+  it('rejects stale bulk status snapshots and attributes accepted changes to one batch',async()=>{
+    const a={...member([]),role:'OWNER' as const,access:new Access('OWNER',true,nodes,[]),operation:{kind:'bulk' as const,id:'batch-test'}};
+    await withActor(a,async()=>{
+      const created=await createTask({listId:'test-list',name:'Status concurrency test',createdById:'relation-user'});
+      await expect(updateTask(created.id,{statusId:'test-status',expectedStatusId:'stale'},'relation-user')).rejects.toMatchObject({status:409});
+      expect((await holder.client!.task.findUniqueOrThrow({where:{id:created.id}})).statusId).toBe('test-status');
+      await holder.client!.status.create({data:{id:'bulk-done',name:'Done',type:'DONE',listId:'test-list'}});
+      await updateTask(created.id,{statusId:'bulk-done',expectedStatusId:'test-status'},'relation-user');
+      const activity=await holder.client!.activity.findFirstOrThrow({where:{taskId:created.id,type:'status_changed'}});
+      expect(activity.data).toMatchObject({fromId:'test-status',toId:'bulk-done',operation:'bulk',operationId:'batch-test'});
+      await expect(updateTask(created.id,{statusId:'test-status',expectedStatusId:'test-status'},'relation-user')).rejects.toMatchObject({status:409});
+      expect((await holder.client!.task.findUniqueOrThrow({where:{id:created.id}})).statusId).toBe('bulk-done');
+      await holder.client!.task.delete({where:{id:created.id}});
+    });
+  });
   it("matches Prisma relations in a single D1 batch",async()=>{
     const batch=vi.fn((statements:D1PreparedStatement[])=>holder.db!.batch(statements));
     const database={prepare:(sql:string)=>holder.db!.prepare(sql),batch} as unknown as D1Database;

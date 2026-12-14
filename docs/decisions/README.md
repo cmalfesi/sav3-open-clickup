@@ -65,3 +65,5 @@ that's an ADR.
 - [0038 — Scrollable task descriptions](0038-scrollable-task-description.md)
 
 - [0039 — Recorded creator as an optional task-view column](0039-created-by-view-column.md)
+
+- [0040 — Isolated bulk selections](0040-isolated-bulk-selections.md)
