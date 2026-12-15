@@ -46,6 +46,9 @@ export async function authorizeResourceRequest(req: Request, db: D1Database, a: 
     }
     if (path === '/mcp' || path === '/api/integrations/mcp') return;
     if (parts[0] !== 'api') {
+        // Documentation is available to signed-in members, including guests.
+        // Keep this exact and read-only; it does not make any task data public.
+        if (path === '/help/ai-work' && ['GET', 'HEAD'].includes(req.method)) return;
         if (parts[0] === 'l' && parts[1]) {
             if (!access.visibleList(parts[1]))
                 denied();
@@ -218,6 +221,3 @@ export async function authorizeResourceRequest(req: Request, db: D1Database, a: 
         }
     }
 }
-        // Documentation is available to signed-in members, including guests.
-        // Keep this exact and read-only; it does not make any task data public.
-        if (path === '/help/ai-work' && ['GET', 'HEAD'].includes(req.method)) return;

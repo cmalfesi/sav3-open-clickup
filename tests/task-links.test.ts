@@ -7,6 +7,8 @@ describe('shareable task links',()=>{
  });
  it('keeps a safe task destination through login and excludes external/auth/API destinations',()=>{
   expect(safeAppReturnTo('/l/list?task=subtask&view=table#secret')).toBe('/l/list?task=subtask&view=table');
+  expect(safeAppReturnTo('/help/ai-work')).toBe('/help/ai-work');
+  expect(safeAppReturnTo('/help/other')).toBe('/home');
   for(const unsafe of [undefined,null,['/home'],'https://evil.test','//evil.test','/\\evil.test','/login?return_to=//evil.test','/signin-with-chatgpt','/api/auth/login','/callback','javascript:alert(1)','/l/list\n?task=x','/l/'+'x'.repeat(4096)])expect(safeAppReturnTo(unsafe)).toBe('/home');
  });
  it('reports clipboard success only after a successful write and handles denied/unavailable APIs',async()=>{
@@ -16,5 +18,3 @@ describe('shareable task links',()=>{
   expect(await copyTaskText('t')).toBe(false);
  });
 });
-  expect(safeAppReturnTo('/help/ai-work')).toBe('/help/ai-work');
-  expect(safeAppReturnTo('/help/other')).toBe('/home');

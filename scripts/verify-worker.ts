@@ -19,6 +19,14 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  if(loginPage.status!==200||!loginHtml.includes('/signin-with-chatgpt?return_to='+encodeURIComponent(taskUrl)))throw new Error('Login does not preserve task destination for owner sign-in');
  console.log('Shared task redirects to login with its original destination');
  await db.prepare("INSERT INTO RestoreState(id,ownerKey,complete) VALUES('backup-2026-10-30','qa-native',1)").run();
+ const helpPath='/help/ai-work';
+ const anonymousHelp=await mf.dispatchFetch('https://site.test'+helpPath,{headers:{Accept:'text/html'},redirect:'manual'});
+ if(anonymousHelp.status!==303||new URL(anonymousHelp.headers.get('Location')!).searchParams.get('return_to')!==helpPath)throw new Error('AI help must require sign-in and preserve its destination');
+ const help=await mf.dispatchFetch('https://site.test'+helpPath,{headers:native}),helpHtml=await help.text();
+ if(help.status!==200||!helpHtml.includes('Trabajo con IA')||!helpHtml.includes('claim_ai_request')||!helpHtml.includes('Usar Claude'))throw new Error('AI help document is unavailable');
+ const mutateHelp=await mf.dispatchFetch('https://site.test'+helpPath,{method:'POST',headers:native});
+ if(mutateHelp.status!==403)throw new Error('AI help must be read-only');
+ console.log('Authenticated AI help route, content, read-only access and login return passed');
  const png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1kAAAAASUVORK5CYII=','base64'));
  for(const [name,mime,bytes] of [['Más posibilidades.png','application/octet-stream',png],['Contrato.pdf','application/pdf',new TextEncoder().encode('%PDF-1.7\nOriginal attachment')]] as const){
   const form=new FormData();form.append('file',new File([bytes],name,{type:mime}));
@@ -271,11 +279,3 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  console.log('Expired browser session rejected without renewal');
 
  await call('/api/tasks/'+first.id,'DELETE');const tombstone=await db.prepare('SELECT entityId FROM TrashEntity WHERE entityId=?').bind(first.id).first();if(!tombstone)throw new Error('Trash missing');console.log('Compiled Worker smoke passed');}finally{await mf.dispose();}
- const helpPath='/help/ai-work';
- const anonymousHelp=await mf.dispatchFetch('https://site.test'+helpPath,{headers:{Accept:'text/html'},redirect:'manual'});
- if(anonymousHelp.status!==303||new URL(anonymousHelp.headers.get('Location')!).searchParams.get('return_to')!==helpPath)throw new Error('AI help must require sign-in and preserve its destination');
- const help=await mf.dispatchFetch('https://site.test'+helpPath,{headers:native}),helpHtml=await help.text();
- if(help.status!==200||!helpHtml.includes('Trabajo con IA')||!helpHtml.includes('claim_ai_request')||!helpHtml.includes('Usar Claude'))throw new Error('AI help document is unavailable');
- const mutateHelp=await mf.dispatchFetch('https://site.test'+helpPath,{method:'POST',headers:native});
- if(mutateHelp.status!==403)throw new Error('AI help must be read-only');
- console.log('Authenticated AI help route, content, read-only access and login return passed');
