@@ -2,12 +2,15 @@
 import type {ViewState} from '@/lib/view-state';
 import type {CustomFieldWithOptions,StatusModel} from '@/lib/queries';
 import type {FieldFilter} from '@/lib/advanced-filters';
+import type {AiExecutionSummary} from '@/lib/ai-execution-summary';
 const input='w-full min-h-8 rounded border border-cu-border bg-cu-panel px-2 py-1 text-xs';
 export function AdvancedFilterControls({state,onChange,fields,statuses}:{state:ViewState;onChange:(s:ViewState)=>void;fields:CustomFieldWithOptions[];statuses:StatusModel[]}){
  const filters=state.filters,custom=filters.custom??[];
  function set(p:Partial<ViewState['filters']>){onChange({...state,filters:{...filters,...p}});}
  function edit(i:number,p:Partial<FieldFilter>){set({custom:custom.map((f,n)=>n===i?{...f,...p}:f)});}
  return <section className="mt-3 space-y-3 border-t border-cu-border pt-3">
+ <label className="block text-xs">Permitir IA<select aria-label="Filtrar permiso de IA" value={filters.aiEnabled===undefined?'':String(filters.aiEnabled)} onChange={e=>set({aiEnabled:e.target.value===''?undefined:e.target.value==='true'})} className={input}><option value="">Cualquiera</option><option value="true">Sí</option><option value="false">No</option></select></label>
+ <fieldset><legend className="text-xs font-semibold">Ejecución IA</legend>{(Object.entries({idle:'Pendiente de tomar',running:'Trabajando',paused:'En pausa',completed:'Finalizada',failed:'Fallida',cancelled:'Cancelada',interrupted:'Sin señal'}) as [AiExecutionSummary['status'],string][]).map(([id,label])=><label key={id} className="flex items-center gap-2 py-1 text-xs"><input type="checkbox" checked={filters.aiExecution?.includes(id)??false} onChange={e=>set({aiExecution:e.target.checked?[...(filters.aiExecution??[]),id]:(filters.aiExecution??[]).filter(s=>s!==id)})}/>{label}</label>)}</fieldset>
  <fieldset><legend className="text-xs font-semibold">Estado</legend>{statuses.map(s=><label key={s.id} className="flex items-center gap-2 py-1 text-xs"><input type="checkbox" checked={filters.statuses?.includes(s.id)??false} onChange={e=>set({statuses:e.target.checked?[...(filters.statuses??[]),s.id]:(filters.statuses??[]).filter(id=>id!==s.id)})}/>{s.name}</label>)}</fieldset>
  <label className="block text-xs">Vence desde<input type="date" value={filters.dueFrom??''} onChange={e=>set({dueFrom:e.target.value||undefined})} className={input}/></label>
  <label className="block text-xs">Vence hasta<input type="date" value={filters.dueTo??''} onChange={e=>set({dueTo:e.target.value||undefined})} className={input}/></label>

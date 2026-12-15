@@ -8,6 +8,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Pencil, Plus, X } from "lucide-react";
 import { apiGet, apiSend } from "@/lib/api";
+import {fieldLocationLabel} from '@/lib/field-location-label';
 import { useWorkspace } from "@/components/workspace-context";
 import {
   fieldTypes,
@@ -304,16 +305,18 @@ function FieldManager({
                         Se comparte el mismo campo y sus opciones entre
                         ubicaciones.
                       </p>
+                      <p className="mb-3 text-xs text-cu-text-secondary">Due date (Fecha límite), Created by, Permitir IA y Ejecución IA son campos del sistema. Se muestran desde Columnas de la vista.</p>
                       {catalog.fields
-                        .filter((f) => f.canEdit && !matchesLocation(f))
+                        .filter((f) => f.canEdit && !matchesLocation(f) && (!type||f.type===type) && normalize(f.name+' '+f.id+' '+fieldLocationLabel(f,catalog.locations)).includes(normalize(search)))
                         .map((f) => (
                           <button
                             key={f.id}
+                            title={f.id}
                             disabled={busy}
                             onClick={() => void attach(f)}
                             className={`${button} mr-2 mb-2`}
                           >
-                            {f.name} +
+                            <span className="block text-left font-medium">{f.name} +</span><span className="block max-w-80 truncate text-left text-xs text-cu-text-secondary">{fieldTypes[f.type]} · {fieldLocationLabel(f,catalog.locations)} · {f.id.slice(-8)}</span>
                           </button>
                         ))}
                       {!catalog.fields.some(

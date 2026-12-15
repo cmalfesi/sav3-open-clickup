@@ -12,7 +12,8 @@ export function ColumnPicker(props:Props){
 }
 export function ColumnPickerControl({view,fields,compact,hidden,setHidden,onAddField}:Props&{hidden:Record<string,boolean>;setHidden:(id:string,value:boolean)=>void}){
  const [search,setSearch]=useState(''),[open,setOpen]=useState(false);
- const columns=availableTaskColumns(view,fields).filter(c=>(c.label+(c.id==='createdBy'?' Creado por':'')).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+ const aliases:Record<string,string>={createdBy:'Creado por',dueDate:'Fecha límite vencimiento',aiEnabled:'Permitir ejecución con IA',aiExecution:'Estado agente play stop pausa'};
+ const columns=availableTaskColumns(view,fields).filter(c=>(c.label+' '+(aliases[c.id]??'')).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
  return <Popover.Root open={open} onOpenChange={value=>{setOpen(value);if(value)setSearch('');}}>
   <Popover.Trigger asChild><button type="button" aria-label="Configurar columnas" title="Configurar columnas" className="flex items-center gap-1.5 rounded px-2 py-1.5 text-[13px] text-cu-text-secondary hover:bg-cu-hover focus-visible:outline-2 focus-visible:outline-cu-purple">
    {compact?<Plus className="h-3.5 w-3.5"/>:<><Columns3 className="h-4 w-4"/><span>Columnas</span></>}

@@ -1,5 +1,6 @@
 import type { Task, Status, CustomFieldValue, TaskDependency } from "@/lib/generated/prisma/client";
 import type { TaskWithRelations } from "./queries";
+import {readAiExecutionSummaries} from './ai-execution-summary';
 
 type DateKey = "startDate" | "dueDate" | "createdAt" | "updatedAt" | "completedAt";
 type RawTask = Omit<Task, DateKey | "archived"> & Record<DateKey, string | number | null> & { archived: number };
@@ -39,6 +40,7 @@ async function readTaskSet(db: D1Database, listId: string, taskId?: string) {
   ];
   const [taskRows,statusRows,assigneeRows,tagRows,valueRows,commentRows,checklistRows,dependencyRows,creatorRows] = await db.batch(statements);
   const tasks = (taskRows.results as RawTask[]).map(dates);
+  const ai=await readAiExecutionSummaries(db,tasks.map(t=>t.id));
   const statuses = new Map((statusRows.results as Status[]).map(s => [s.id,s]));
   const assignees = group((assigneeRows.results as Assignee[]).map(a => ({ taskId:a.taskId,userId:a.userId,
     user:{ id:a.userId,name:a.name,email:a.email,color:a.color,avatarUrl:a.avatarUrl } })));
@@ -51,6 +53,7 @@ async function readTaskSet(db: D1Database, listId: string, taskId?: string) {
   const base = tasks.map(t => ({
     ...t,
     createdBy: creators.get(t.id) ?? null,
+    aiExecution:ai.get(t.id),
     status: statuses.get(t.statusId)!,
     assignees: assignees.get(t.id) ?? [],
     tags: tags.get(t.id) ?? [],

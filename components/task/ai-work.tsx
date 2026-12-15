@@ -10,6 +10,9 @@ import { googleDriveUrl } from '@/lib/comment-model';
 import { useWorkspace } from '@/components/workspace-context';
 import { AttachmentCard } from './attachments';
 import type { TaskDetail } from '@/lib/queries';
+import { AiWorkHelpLink } from './ai-work-help-link';
+import {AiExecutionIndicator} from './ai-execution-indicator';
+import {aiExecutionSummary} from '@/lib/ai-execution-summary';
 
 type Command = AiCommand extends infer C ? C extends AiCommand ? Omit<C, 'idempotency_key' | 'expected_revision'> : never : never;
 const input = 'w-full rounded-md border border-cu-border bg-cu-panel px-3 py-2 text-sm text-cu-text focus-visible:outline-2 focus-visible:outline-cu-purple disabled:opacity-50';
@@ -35,7 +38,7 @@ export function useTaskAi(taskId: string) {
       catch (e) { if (e instanceof Error && !/conexión|confirmado|estado antes/i.test(e.message)) uncertain.current = null; throw e; }
     },
     onSuccess: () => { uncertain.current = null; },
-    onSettled: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['task-ai', taskId] }), qc.invalidateQueries({ queryKey: ['task', taskId] }), qc.invalidateQueries({ queryKey: ['notifications'] })]); },
+    onSettled: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['task-ai', taskId] }), qc.invalidateQueries({ queryKey: ['task', taskId] }), qc.invalidateQueries({queryKey:['list']}), qc.invalidateQueries({ queryKey: ['notifications'] })]); },
   });
   async function send(command: Command) {
     if (lock.current) throw new Error('Hay un cambio de IA en progreso.');
@@ -61,6 +64,7 @@ function AiPromptEditor({ controller: c, data }: { controller: AiController; dat
   }
   return <section aria-label="Instrucciones de IA" className="mb-3 border-b border-cu-border pb-3">
     <div className="flex min-h-10 items-center justify-between gap-3 text-sm font-medium"><span className="flex items-center gap-2"><label htmlFor={`ai-enabled-${c.taskId}`} className="flex items-center gap-2"><Sparkles className="h-4 w-4 shrink-0 text-cu-purple"/>Permitir ejecución por IA</label><AiWorkHelpLink/></span><input id={`ai-enabled-${c.taskId}`} type="checkbox" role="switch" aria-label="Permitir ejecución por IA" aria-controls={`ai-prompt-${c.taskId}`} checked={data.enabled} disabled={!data.canEdit || c.busy} onChange={e => void save(e.target.checked)} className="h-4 w-4 shrink-0 accent-cu-purple"/></div>
+    {data.enabled && <div className="my-2"><AiExecutionIndicator summary={aiExecutionSummary(data,data.serverNow)} details/></div>}
     {data.enabled && <div id={`ai-prompt-${c.taskId}`} className="mt-2">
       <label htmlFor={`ai-prompt-input-${c.taskId}`} className="mb-1 block text-xs font-semibold text-cu-purple">Prompt para IA · Leer primero</label>
       <div className="relative">
@@ -150,4 +154,3 @@ function ManualResult({ c, onDone }: { c: AiController; onDone: () => void }) {
   const [agentName, setAgentName] = useState(''), [model, setModel] = useState(''), [url, setUrl] = useState(''), [summary, setSummary] = useState(''), [selected, setSelected] = useState<string[]>([]), [error, setError] = useState('');
   return <form className="space-y-2 rounded-lg border border-cu-border p-3" onSubmit={e => { e.preventDefault(); setError(''); void c.send({ action: 'manual', agent: { id: 'manual', name: agentName, model: model || 'No informado', provider: 'No informado', sessionId: null, chatUrl: url || null, delivery: 'manual', canResumeSession: false }, summary, limitations: 'Resultado cargado por una persona; ejecución externa no verificada automáticamente.', attachmentIds: selected }).then(onDone).catch(e => setError(e.message)); }}><p className="text-xs text-cu-text-secondary">Quedará identificado como registro manual.</p><label className="block text-xs">Agente<input required value={agentName} maxLength={100} onChange={e => setAgentName(e.target.value)} className={input}/></label><label className="block text-xs">Modelo (si lo conocés)<input value={model} maxLength={100} onChange={e => setModel(e.target.value)} className={input}/></label><label className="block text-xs">Enlace al chat (opcional)<input type="url" value={url} onChange={e => setUrl(e.target.value)} className={input}/></label><label className="block text-xs">Resultado<textarea required value={summary} maxLength={30000} onChange={e => setSummary(e.target.value)} className={input}/></label>{!!c.data?.attachments.length && <fieldset><legend className="text-xs">Adjuntos de la tarea</legend>{c.data.attachments.map(f => <label key={f.id} className="flex min-h-8 items-center gap-2 text-xs"><input type="checkbox" checked={selected.includes(f.id)} onChange={e => setSelected(prev => e.target.checked ? [...prev, f.id] : prev.filter(id => id !== f.id))}/><span className="break-words">{textContent(f.name)}</span></label>)}</fieldset>}<button disabled={c.busy || !c.data?.enabled || !agentName.trim() || !summary.trim()} className={primary}>Registrar resultado para revisión</button>{error && <p role="alert" className="text-sm text-cu-urgent">{error}</p>}</form>;
 }
-import { AiWorkHelpLink } from './ai-work-help-link';
