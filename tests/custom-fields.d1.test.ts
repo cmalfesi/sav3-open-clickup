@@ -12,6 +12,7 @@ import {
 import { dashboardDataset } from "@/lib/dashboard-service";
 import { emptyDashboard } from "@/lib/dashboard-model";
 import type { FieldInput } from "@/lib/custom-field-model";
+import {fieldTransformRoute} from '@/lib/field-transform';
 const require = createRequire(import.meta.url);
 const { Miniflare } = require(
   require.resolve("miniflare", { paths: [require.resolve("wrangler")] }),
@@ -289,6 +290,33 @@ describe("Custom Field Manager and compatibility", () => {
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect((await current(f.id)).revision).toBe(f.revision + 1);
+  });
+  it('merges dropdowns atomically, translating all historical options without fake transitions or changed authors/times',async()=>{
+    const create=async(options:{label:string;color:string}[])=>{const r=await call({...definition([{type:'LIST',id:'second'}]),options});return current(((await r.json()) as {id:string}).id);};
+    const source=await create([{label:'Inicial',color:'#112233'},{label:'Solo histórico',color:'#334455'}]),target=await create([{label:'Inicial',color:'#112233'}]);
+    await db.prepare('INSERT INTO CustomFieldValue(id,taskId,customFieldId,value) VALUES(?,?,?,?)').bind('merge-fixture','t2',source.id,JSON.stringify(source.options[1].id)).run();
+    await db.prepare('UPDATE CustomFieldValue SET value=? WHERE id=?').bind(JSON.stringify(source.options[0].id),'merge-fixture').run();
+    await db.prepare("UPDATE StageTransition SET actorId='owner',occurredAt=123456,source='fixture' WHERE fieldId=?").bind(source.id).run();
+    const before=(await db.prepare('SELECT * FROM StageTransition WHERE fieldId=? ORDER BY id').bind(source.id).all()).results;
+    const send=async(dryRun:boolean,a?:Actor|null)=>fieldTransformRoute(new Request(origin+'/api/custom-fields/'+source.id+'/transform',{method:'POST',headers:{Origin:origin},body:JSON.stringify({operation:'merge',targetId:target.id,dryRun,revision:source.revision,targetRevision:target.revision})}),db,a===undefined?await actor():a);
+    expect((await send(true,null))!.status).toBe(401);expect((await send(true,await actor('GUEST')))!.status).toBe(403);
+    expect(await (await send(true))!.json()).toMatchObject({canApply:true,preservedTransitions:2,total:1});
+    expect((await send(false))!.status).toBe(200);
+    const after=(await db.prepare('SELECT * FROM StageTransition WHERE fieldId=? ORDER BY id').bind(target.id).all()).results;
+    const saved=await current(target.id),optionMap=new Map(source.options.map(o=>[o.id,saved.options.find(t=>t.label===o.label)!.id]));
+    expect(after).toEqual(before.map(r=>({...r,fieldId:target.id,fromId:r.fromId?optionMap.get(String(r.fromId)):null,toId:optionMap.get(String(r.toId))})));
+    expect(await db.prepare('SELECT 1 FROM CustomField WHERE id=?').bind(source.id).first()).toBeNull();
+    expect(await db.prepare('SELECT value FROM CustomFieldValue WHERE taskId=? AND customFieldId=?').bind('t2',target.id).first()).toEqual({value:JSON.stringify(saved.options[0].id)});
+    await db.prepare('UPDATE CustomFieldValue SET value=? WHERE taskId=? AND customFieldId=?').bind(JSON.stringify(saved.options[1].id),'t2',target.id).run();
+    expect((await db.prepare('SELECT 1 FROM StageTransition WHERE fieldId=?').bind(target.id).all()).results).toHaveLength(3);
+    expect(await db.prepare('PRAGMA foreign_key_check').all()).toMatchObject({results:[]});
+  });
+  it('refuses a merge when another writer changes task values during validation',async()=>{
+    const create=async()=>{const r=await call({...definition([{type:'LIST',id:'second'}]),type:'TEXT',options:[]});return current(((await r.json()) as {id:string}).id);};
+    const source=await create(),target=await create();await db.prepare('INSERT INTO CustomFieldValue(id,taskId,customFieldId,value) VALUES(?,?,?,?)').bind('race-fixture','t2',source.id,'"Before"').run();
+    const guarded=new Proxy(db,{get(obj,key){if(key==='batch')return async(writes:D1PreparedStatement[])=>{await db.prepare('UPDATE CustomFieldValue SET value=? WHERE id=?').bind('"After"','race-fixture').run();return db.batch(writes);};const value=Reflect.get(obj,key);return typeof value==='function'?value.bind(obj):value;}});
+    const r=await fieldTransformRoute(new Request(origin+'/api/custom-fields/'+source.id+'/transform',{method:'POST',headers:{Origin:origin},body:JSON.stringify({operation:'merge',targetId:target.id,dryRun:false,revision:source.revision,targetRevision:target.revision})}),guarded,await actor());
+    expect(r!.status).toBe(409);expect(await current(source.id)).toBeDefined();expect(await db.prepare('SELECT value FROM CustomFieldValue WHERE id=?').bind('race-fixture').first()).toEqual({value:'"After"'});expect(await db.prepare('SELECT 1 FROM CustomFieldValue WHERE customFieldId=?').bind(target.id).first()).toBeNull();
   });
   it("keeps shared values and field identity when the original List is removed", async () => {
     const f = await current("legacy");

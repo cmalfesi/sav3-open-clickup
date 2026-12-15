@@ -2,6 +2,7 @@ import { matchFieldFilter, type FieldFilter } from "./advanced-filters";
 import type { TaskWithRelations } from "@/lib/queries";
 import type { Priority } from "@/lib/enums";
 import { PRIORITY_CONFIG } from "@/lib/constants";
+import type {AiExecutionSummary} from './ai-execution-summary';
 
 export type SortField = "priority" | "dueDate" | "name" | "created" | null;
 export type GroupBy = "status" | "assignee" | "priority" | "none" | `field:${string}`;
@@ -12,6 +13,8 @@ export type ViewState = {
     assignees: string[];
     createdBy?: string[];
     noCreator?: boolean;
+    aiEnabled?:boolean;
+    aiExecution?:AiExecutionSummary['status'][];
     tags: string[];
     statuses?: string[];
     dueFrom?: string;
@@ -33,7 +36,7 @@ export function countActiveFilters(vs: ViewState): number {
   return (
     vs.filters.priorities.length +
     vs.filters.assignees.length +
-    vs.filters.tags.length + (vs.filters.createdBy?.length ?? 0) + Number(!!vs.filters.noCreator) + (vs.filters.statuses?.length ?? 0) + (vs.filters.custom?.length ?? 0) + Number(!!vs.filters.dueFrom) + Number(!!vs.filters.dueTo) + Number(!!vs.filters.noDueDate)
+    vs.filters.tags.length + (vs.filters.createdBy?.length ?? 0) + Number(!!vs.filters.noCreator) + Number(vs.filters.aiEnabled!==undefined) + (vs.filters.aiExecution?.length??0) + (vs.filters.statuses?.length ?? 0) + (vs.filters.custom?.length ?? 0) + Number(!!vs.filters.dueFrom) + Number(!!vs.filters.dueTo) + Number(!!vs.filters.noDueDate)
   );
 }
 
@@ -62,6 +65,8 @@ export function applyViewState(
   }
 
   if(vs.filters.statuses?.length)out=out.filter(t=>vs.filters.statuses!.includes(t.statusId));
+  if(vs.filters.aiEnabled!==undefined)out=out.filter(t=>!!t.aiExecution?.enabled===vs.filters.aiEnabled);
+  if(vs.filters.aiExecution?.length)out=out.filter(t=>!!t.aiExecution?.enabled&&vs.filters.aiExecution!.includes(t.aiExecution.status));
   if(vs.filters.noDueDate)out=out.filter(t=>!t.dueDate);
   if(vs.filters.dueFrom)out=out.filter(t=>!!t.dueDate&&new Date(t.dueDate).toISOString().slice(0,10)>=vs.filters.dueFrom!);
   if(vs.filters.dueTo)out=out.filter(t=>!!t.dueDate&&new Date(t.dueDate).toISOString().slice(0,10)<=vs.filters.dueTo!);

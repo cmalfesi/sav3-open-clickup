@@ -19,6 +19,7 @@ import {useBulkSelection} from "./use-bulk-selection";
 import { BulkBar } from "@/components/views/bulk-bar";
 import {CreatedByCell} from './created-by-cell';
 import {ColumnPicker} from './column-picker';
+import {AiExecutionIndicator} from '@/components/task/ai-execution-indicator';
 import {taskColumns,isTaskColumnVisible} from '@/lib/column-widths';
 import {ResizableColumnHeader,useTaskColumnLayout} from './resizable-columns';
 
@@ -212,6 +213,8 @@ function TableGroup({
                 {task.startDate ? <DueDate date={task.startDate} /> : <span className="text-cu-text-tertiary">—</span>}
               </Cell>}
               {show('createdBy')&&<Cell><CreatedByCell user={task.createdBy}/></Cell>}
+              {show('aiEnabled')&&<Cell>{task.aiExecution?.enabled?'Sí':'No'}</Cell>}
+              {show('aiExecution')&&<Cell><AiExecutionIndicator summary={task.aiExecution}/></Cell>}
               {customFields.map((f) => (
                 <Cell key={f.id} onClick={(e) => e.stopPropagation()}>
                   <CustomFieldCell field={f} values={task.customFieldValues} />

@@ -6,6 +6,7 @@ import { readListTasks } from "./list-task-reader";
 import { canManageListView } from "./list-view-service";
 import { effectiveFieldIds } from "./custom-field-service";
 import {taskMenuPermissions} from './task-menu-policy';
+import type {AiExecutionSummary} from './ai-execution-summary';
 
 // ----------------------------------------------------------------------------
 // Reusable include shapes (single source of truth for API <-> client types)
@@ -39,7 +40,7 @@ export const taskInclude = {
   _count: { select: { comments: {where:{deletedAt:null}}, subtasks: true, checklists: true } },
 } satisfies Prisma.TaskInclude;
 
-export type TaskWithRelations = Prisma.TaskGetPayload<{ include: typeof taskInclude }>;
+export type TaskWithRelations = Omit<Prisma.TaskGetPayload<{ include: typeof taskInclude }>,'subtasks'> & {aiExecution?:AiExecutionSummary;subtasks:(Prisma.TaskGetPayload<{ include: typeof taskInclude }>['subtasks'][number]&{aiExecution?:AiExecutionSummary})[]};
 export function visibleTask<T extends {subtasks: {id:string}[];_count:{subtasks:number}}>(task:T):T {
   const a=actor();
   return {...task,subtasks:task.subtasks.filter(t=>a.access.can("TASK",t.id)),_count:{...task._count,subtasks:task.subtasks.filter(t=>a.access.can("TASK",t.id)).length}};

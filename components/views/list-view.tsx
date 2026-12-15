@@ -45,6 +45,7 @@ import {useBulkSelection} from "./use-bulk-selection";
 import { BulkBar } from "@/components/views/bulk-bar";
 import {CreatedByCell} from './created-by-cell';
 import {ColumnPicker} from './column-picker';
+import {AiExecutionIndicator} from '@/components/task/ai-execution-indicator';
 import {taskColumns,isTaskColumnVisible} from '@/lib/column-widths';
 import {ResizableColumnHeader,useTaskColumnLayout} from './resizable-columns';
 
@@ -567,7 +568,7 @@ function TaskRow({
 
 /** Keep parent and child cells in the same order; indentation belongs only to Name. */
 function TaskDataColumns({task,customFields,onUpdate}:{
-  task:Pick<TaskWithRelations,'id'|'listId'|'status'|'assignees'|'dueDate'|'priority'|'createdBy'|'customFieldValues'>;
+  task:Pick<TaskWithRelations,'id'|'listId'|'status'|'assignees'|'dueDate'|'priority'|'createdBy'|'customFieldValues'|'aiExecution'>;
   customFields:CustomFieldWithOptions[];
   onUpdate:(taskId:string,patch:Record<string,unknown>)=>void;
 }){
@@ -579,6 +580,8 @@ function TaskDataColumns({task,customFields,onUpdate}:{
     {show('dueDate')&&<div className="py-2 text-cu-text-secondary" onClick={e=>e.stopPropagation()}><DateControl value={task.dueDate} done={task.status.type==='DONE'} onChange={d=>onUpdate(task.id,{dueDate:d?d.toISOString():null})} placeholder=""/></div>}
     {show('priority')&&<div className="py-2" onClick={e=>e.stopPropagation()}><PriorityControl value={task.priority} onChange={priority=>onUpdate(task.id,{priority})}/></div>}
     {show('createdBy')&&<div className="py-2 pr-2"><CreatedByCell user={task.createdBy}/></div>}
+    {show('aiEnabled')&&<div className="py-2 text-xs text-cu-text-secondary">{task.aiExecution?.enabled?'Sí':'No'}</div>}
+    {show('aiExecution')&&<div className="py-2"><AiExecutionIndicator summary={task.aiExecution}/></div>}
     {customFields.map(field=><div key={field.id} className="py-2" onClick={e=>e.stopPropagation()}><CustomFieldControl field={field} value={task.customFieldValues.find(v=>v.customFieldId===field.id)?.value} onChange={value=>setField.mutate({taskId:task.id,fieldId:field.id,value})} compact/></div>)}
   </>;
 }

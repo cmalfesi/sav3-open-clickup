@@ -5,7 +5,7 @@ import {COLUMN_WIDTH_MIN,COLUMN_WIDTH_MAX} from './column-widths';
 
 const ids=z.array(z.string().min(1).max(220)).max(200);
 export const personalViewStateSchema=z.object({
- filters:z.object({priorities:z.array(z.enum(['URGENT','HIGH','NORMAL','LOW'])).max(4),assignees:ids,tags:ids,createdBy:ids.optional(),noCreator:z.boolean().optional(),statuses:ids.optional(),dueFrom:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),dueTo:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),noDueDate:z.boolean().optional(),custom:z.array(fieldFilterSchema).max(50).optional()}),
+ filters:z.object({priorities:z.array(z.enum(['URGENT','HIGH','NORMAL','LOW'])).max(4),assignees:ids,tags:ids,createdBy:ids.optional(),noCreator:z.boolean().optional(),aiEnabled:z.boolean().optional(),aiExecution:z.array(z.enum(['idle','running','paused','completed','failed','cancelled','interrupted'])).max(7).optional(),statuses:ids.optional(),dueFrom:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),dueTo:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),noDueDate:z.boolean().optional(),custom:z.array(fieldFilterSchema).max(50).optional()}),
  sort:z.object({field:z.enum(['priority','dueDate','name','created']).nullable().default(null),dir:z.enum(['asc','desc'])}),
  groupBy:z.union([z.enum(['status','assignee','priority','none']),z.string().regex(/^field:.{1,200}$/).transform(v=>v as `field:${string}`)]),
 });
