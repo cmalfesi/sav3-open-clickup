@@ -9,7 +9,7 @@ export function safeAppReturnTo(value:unknown):string{
  if(typeof value!=='string'||value.length>4096||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u001f\u007f]/.test(value))return '/home';
  try{
   const url=new URL(value,'https://app.local');
-  if(url.origin!=='https://app.local'||!/^\/(?:home|settings|dashboards|l\/[^/]+|documents(?:\/[^/]+)?)\/?$/.test(url.pathname))return '/home';
+  if(url.origin!=='https://app.local'||!/^\/(?:home|settings|dashboards|help\/ai-work|l\/[^/]+|documents(?:\/[^/]+)?)\/?$/.test(url.pathname))return '/home';
   return url.pathname+url.search;
  }catch{return '/home';}
 }

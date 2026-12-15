@@ -218,3 +218,6 @@ export async function authorizeResourceRequest(req: Request, db: D1Database, a: 
         }
     }
 }
+        // Documentation is available to signed-in members, including guests.
+        // Keep this exact and read-only; it does not make any task data public.
+        if (path === '/help/ai-work' && ['GET', 'HEAD'].includes(req.method)) return;

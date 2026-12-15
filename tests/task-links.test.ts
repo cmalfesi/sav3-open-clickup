@@ -16,3 +16,5 @@ describe('shareable task links',()=>{
   expect(await copyTaskText('t')).toBe(false);
  });
 });
+  expect(safeAppReturnTo('/help/ai-work')).toBe('/help/ai-work');
+  expect(safeAppReturnTo('/help/other')).toBe('/home');
