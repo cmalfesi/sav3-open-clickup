@@ -54,6 +54,7 @@ async function readTaskSet(db: D1Database, listId: string, taskId?: string) {
     status: statuses.get(t.statusId)!,
     assignees: assignees.get(t.id) ?? [],
     tags: tags.get(t.id) ?? [],
+    customFieldValues: values.get(t.id) ?? [],
   }));
   const children = new Map<string, typeof base>();
   for (const t of base) if (t.parentId) { const rows=children.get(t.parentId) ?? [];rows.push(t);children.set(t.parentId,rows); }

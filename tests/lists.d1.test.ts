@@ -154,6 +154,35 @@ describe("large lists on D1", () => {
     expect((await readTaskRelations(database,"task-1")).createdBy).toBeNull();
   });
 
+  it('loads child-specific fields in list, detail and mutation responses with the same visibility and calculations',async()=>{
+    const p=holder.client!,ids=['child-owner','child-progress','child-formula','child-private'];
+    await p.customField.createMany({data:[
+      {id:ids[0],listId:'test-list',name:'Owner',type:'TEXT'},
+      {id:ids[1],listId:'test-list',name:'Progress',type:'PROGRESS'},
+      {id:ids[2],listId:'test-list',name:'Half',type:'FORMULA',config:{formula:'{{child-progress}} / 2'}},
+      {id:ids[3],listId:'test-list',name:'Restricted',type:'TEXT',config:{adminOnly:true}},
+    ]});
+    await p.customFieldValue.createMany({data:[
+      {taskId:'task-0',customFieldId:ids[0],value:'Parent Owner'},
+      {taskId:'private-sub',customFieldId:ids[0],value:'Child Owner'},
+      {taskId:'private-sub',customFieldId:ids[1],value:{current:70,percent_complete:70}},
+      {taskId:'private-sub',customFieldId:ids[3],value:'Do not disclose'},
+    ]});
+    const a=member([{resourceType:'SPACE',resourceId:'test-space',level:'EDIT'}]);
+    try{await withActor(a,async()=>{
+      const list=await getListData('test-list'),detail=await getTaskDetail('task-0');
+      const saved=await updateTask('task-0',{priority:'LOW'},'relation-user');
+      const parent=list!.tasks.find(t=>t.id==='task-0')!;
+      expect(parent.customFieldValues.find(v=>v.customFieldId===ids[0])?.value).toBe('Parent Owner');
+      for(const child of [parent.subtasks[0],detail!.subtasks[0],saved.subtasks[0]]){
+        expect(child.customFieldValues.find(v=>v.customFieldId===ids[0])?.value).toBe('Child Owner');
+        expect(child.customFieldValues.find(v=>v.customFieldId===ids[1])?.value).toBe(70);
+        expect(child.customFieldValues.find(v=>v.customFieldId===ids[2])?.value).toBe(35);
+        expect(child.customFieldValues.some(v=>v.customFieldId===ids[3])).toBe(false);
+      }
+    });}finally{await p.customField.deleteMany({where:{id:{in:ids}}});await p.task.update({where:{id:'task-0'},data:{priority:null}});}
+  });
+
   it("projects only a directly shared task, including search/navigation counts and dependencies",async()=>{
     const a=member([{resourceType:"TASK",resourceId:"task-0",level:"VIEW"},{resourceType:"TASK",resourceId:"private-sub",level:"NONE"}]);
     await withActor(a,async()=>{const list=await getListData("test-list");expect(list?.tasks.map(t=>t.id)).toEqual(["task-0"]);expect(list?.tasks[0].subtasks).toEqual([]);expect(list?.dependencies).toEqual([]);const task=await getTaskDetail("task-0");expect(task?.subtasks).toEqual([]);expect(task?.blocking).toEqual([]);expect(task?._count.subtasks).toBe(0);const tree=await getWorkspaceTree();expect(tree?.spaces[0].lists[0]._count.tasks).toBe(1);await expect(getTaskDetail("task-129")).rejects.toMatchObject({status:403});});
