@@ -1,4 +1,4 @@
-import {canReadField,decorateFieldValues} from "./field-runtime";
+import {canReadField,decorateTaskFieldValues} from "./field-runtime";
 import { actor } from "./access-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, getD1 } from "@/lib/db";
@@ -33,6 +33,7 @@ export const taskInclude = {
       status: true,
       assignees: { include: { user: { select: userSelect } } },
       tags: { include: { tag: true } },
+      customFieldValues: true,
     },
   },
   _count: { select: { comments: {where:{deletedAt:null}}, subtasks: true, checklists: true } },
@@ -121,7 +122,7 @@ export async function getListData(listId: string) {
   const tasks = loaded.tasks.filter(t => {
     if (!a.access.can("TASK",t.id)) return false;
     return !t.parentId || !a.access.can("TASK",t.parentId);
-  }).map(t=>visibleTask({...t,customFieldValues:decorateFieldValues(a,list.customFields,t.customFieldValues,t.id)}));
+  }).map(t=>visibleTask(decorateTaskFieldValues(a,list.customFields,t)));
   list.views=list.views.filter(v=>v.type!=='DASHBOARD'||a.access.can('DASHBOARD',String((v.config as {dashboardId?:string}|null)?.dashboardId??'')));
   const taskViewCount = list.views.filter(v => v.type !== "DASHBOARD").length;
   const deletableViewIds = list.views.filter(v =>
@@ -207,8 +208,9 @@ export async function getTaskDetail(taskId: string) {
     orderBy: { position: "asc" }, include: { options: { orderBy: { position: "asc" } } },
   });
   task.list.customFields=task.list.customFields.filter(f=>canReadField(a,f.config));
-  task.customFieldValues=decorateFieldValues(a,task.list.customFields,task.customFieldValues,task.id);
-  task.subtasks=task.subtasks.filter(t=>a.access.can("TASK",t.id));
+  const decorated=decorateTaskFieldValues(a,task.list.customFields,task);
+  task.customFieldValues=decorated.customFieldValues;
+  task.subtasks=decorated.subtasks.filter(t=>a.access.can("TASK",t.id));
   task._count.subtasks=task.subtasks.length;
   task.blockedBy=task.blockedBy.filter(d=>a.access.can("TASK",d.blockerId));
   task.blocking=task.blocking.filter(d=>a.access.can("TASK",d.blockedId));

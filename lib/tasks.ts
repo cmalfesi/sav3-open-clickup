@@ -1,7 +1,8 @@
-import {applyFieldDefaults,enforceRequiredFields,decorateFieldValues} from "./field-runtime";
+import {applyFieldDefaults,enforceRequiredFields,decorateTaskFieldValues} from "./field-runtime";
 import { AccessError, actorOrNull } from "./access-context";
 import { prisma, getD1 } from "@/lib/db";
 import { readTaskRelations } from "./list-task-reader";
+import {effectiveFieldIds} from './custom-field-service';
 import { Priority, Prisma } from "@/lib/generated/prisma/client";
 import { visibleTask } from "@/lib/queries";
 import { publish } from "@/lib/events";
@@ -269,4 +270,4 @@ async function spawnNextOccurrence(src: RecurringSource, actorId?: string) {
   });
 }
 
-async function taskRelationsForActor(id:string){const task=await readTaskRelations(getD1(),id),a=actorOrNull();if(!a)return task;const fields=await prisma.customField.findMany({where:{id:{in:task.customFieldValues.map(v=>v.customFieldId)}}});return {...task,customFieldValues:decorateFieldValues(a,fields,task.customFieldValues,id)};}
+async function taskRelationsForActor(id:string){const task=await readTaskRelations(getD1(),id),a=actorOrNull();if(!a)return task;const fields=await prisma.customField.findMany({where:{id:{in:await effectiveFieldIds(getD1(),task.listId)}}});return decorateTaskFieldValues(a,fields,task);}

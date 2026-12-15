@@ -414,8 +414,6 @@ function TaskRow({
   onUpdate: (taskId: string, patch: Record<string, unknown>) => void;
   handle?: React.ReactNode;
 }) {
-  const {hidden}=useColumnVisibility();
-  const show=(id:string)=>isTaskColumnVisible(id,hidden);
   const isSelected = selected.has(task.id);
   const [savedExpansion, setExpanded] = useTaskExpanded(task.id);
   const expanded = searching || savedExpansion;
@@ -426,7 +424,6 @@ function TaskRow({
   // The optional drag-handle slot adds 14px (12px width - 4px margin + 6px gap).
   const childIndent=handle?72:58;
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setField = useSetFieldValue(task.listId);
   const del = useDeleteTask(task.listId);
   const duplicate = useDuplicateTask(task.listId);
   const hasSubtasks = task.subtasks.length > 0;
@@ -522,34 +519,7 @@ function TaskRow({
           <TaskTagSummary tags={task.tags}/>
         </div>
 
-        {show('assignee')&&<div className="py-2" onClick={(e) => e.stopPropagation()}>
-          <AssigneeControl assignees={task.assignees.map((a) => a.user)} onChange={(ids) => onUpdate(task.id, { assigneeIds: ids })} />
-        </div>}
-
-        {show('dueDate')&&<div className="py-2 text-cu-text-secondary" onClick={(e) => e.stopPropagation()}>
-          <DateControl
-            value={task.dueDate}
-            done={task.status.type === "DONE"}
-            onChange={(d) => onUpdate(task.id, { dueDate: d ? d.toISOString() : null })}
-            placeholder=""
-          />
-        </div>}
-
-        {show('priority')&&<div className="py-2" onClick={(e) => e.stopPropagation()}>
-          <PriorityControl value={task.priority} onChange={(p) => onUpdate(task.id, { priority: p })} />
-        </div>}
-        {show('createdBy')&&<div className="py-2 pr-2"><CreatedByCell user={task.createdBy}/></div>}
-
-        {customFields.map((f) => (
-          <div key={f.id} className="py-2" onClick={(e) => e.stopPropagation()}>
-            <CustomFieldControl
-              field={f}
-              value={task.customFieldValues.find((cv) => cv.customFieldId === f.id)?.value}
-              onChange={(value) => setField.mutate({ taskId: task.id, fieldId: f.id, value })}
-              compact
-            />
-          </div>
-        ))}
+        <TaskDataColumns task={task} customFields={customFields} onUpdate={onUpdate}/>
         <div className="flex justify-center py-2" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
@@ -583,15 +553,7 @@ function TaskRow({
               <span title={sub.name} className="min-w-0 truncate text-[13px] text-cu-text">{sub.name}</span>
               <TaskTagSummary tags={sub.tags ?? []}/>
             </div>
-            {show('assignee')&&<div className="py-2">
-              {sub.assignees.length > 0 && (
-                <AssigneeControl assignees={sub.assignees.map((a) => a.user)} onChange={() => {}} />
-              )}
-            </div>}
-            {show('dueDate')&&<div />}
-            {show('priority')&&<div />}
-            {show('createdBy')&&<div className="py-2 pr-2"><CreatedByCell user={sub.createdBy}/></div>}
-            {customFields.map((f) => <div key={f.id} />)}
+            <TaskDataColumns task={sub} customFields={customFields} onUpdate={onUpdate}/>
             <div />
           </div>
         ))}
@@ -601,6 +563,24 @@ function TaskRow({
       )}
     </>
   );
+}
+
+/** Keep parent and child cells in the same order; indentation belongs only to Name. */
+function TaskDataColumns({task,customFields,onUpdate}:{
+  task:Pick<TaskWithRelations,'id'|'listId'|'status'|'assignees'|'dueDate'|'priority'|'createdBy'|'customFieldValues'>;
+  customFields:CustomFieldWithOptions[];
+  onUpdate:(taskId:string,patch:Record<string,unknown>)=>void;
+}){
+  const {hidden}=useColumnVisibility();
+  const show=(id:string)=>isTaskColumnVisible(id,hidden);
+  const setField=useSetFieldValue(task.listId);
+  return <>
+    {show('assignee')&&<div className="py-2" onClick={e=>e.stopPropagation()}><AssigneeControl assignees={task.assignees.map(a=>a.user)} onChange={ids=>onUpdate(task.id,{assigneeIds:ids})}/></div>}
+    {show('dueDate')&&<div className="py-2 text-cu-text-secondary" onClick={e=>e.stopPropagation()}><DateControl value={task.dueDate} done={task.status.type==='DONE'} onChange={d=>onUpdate(task.id,{dueDate:d?d.toISOString():null})} placeholder=""/></div>}
+    {show('priority')&&<div className="py-2" onClick={e=>e.stopPropagation()}><PriorityControl value={task.priority} onChange={priority=>onUpdate(task.id,{priority})}/></div>}
+    {show('createdBy')&&<div className="py-2 pr-2"><CreatedByCell user={task.createdBy}/></div>}
+    {customFields.map(field=><div key={field.id} className="py-2" onClick={e=>e.stopPropagation()}><CustomFieldControl field={field} value={task.customFieldValues.find(v=>v.customFieldId===field.id)?.value} onChange={value=>setField.mutate({taskId:task.id,fieldId:field.id,value})} compact/></div>)}
+  </>;
 }
 
 function RowMenuItem({

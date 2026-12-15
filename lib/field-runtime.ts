@@ -28,3 +28,10 @@ export function decorateFieldValues<T extends {id:string;customFieldId:string;va
  for(const f of visible.filter(f=>f.type==='FORMULA')){let value:number|null=null;try{value=evaluateFormula(fieldSettings(f.config).formula??'',raw);}catch{/* An imported invalid formula is unavailable. */}out.push({id:'computed:'+taskId+':'+f.id,taskId,customFieldId:f.id,value} as unknown as T);}
  return out;
 }
+
+/** Embedded children receive the same field visibility and computed values as their parent. */
+type FieldRow={id:string;customFieldValues:{id:string;customFieldId:string;value:unknown}[]};
+export function decorateTaskFieldValues<T extends FieldRow&{subtasks:FieldRow[]}>(a:Actor,fields:{id:string;type:string;config:unknown}[],task:T):T{
+ return {...task,customFieldValues:decorateFieldValues(a,fields,task.customFieldValues,task.id),
+  subtasks:task.subtasks.map(sub=>({...sub,customFieldValues:decorateFieldValues(a,fields,sub.customFieldValues,sub.id)}))};
+}
