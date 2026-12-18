@@ -1,6 +1,7 @@
 import {beforeAll,afterAll,describe,it,expect} from 'vitest';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {personalDueGroup} from '@/lib/personal-work-model';
 import {ensurePersonalSpace,personalWorkRoute,personalTasks,personalInbox} from '@/lib/personal-work-service';
 import {loadActor,resourceGraph} from '@/lib/team-service';
 import {Access,type Actor} from '@/lib/access-context';
@@ -25,6 +26,10 @@ beforeAll(async()=>{
 },30000);
 afterAll(async()=>{await mf?.dispose();});
 describe('personal work isolation and navigation data',()=>{
+ it('preserves Home due-date groups, including completed and undated work',()=>{
+  const group=(dueDate:string|null,statusType='ACTIVE')=>personalDueGroup({dueDate,statusType},'2026-12-18');
+  expect(group('2026-12-17T00:00:00Z')).toBe('overdue');expect(group('2026-12-18T00:00:00Z')).toBe('today');expect(group('2026-12-25T00:00:00Z')).toBe('upcoming');expect(group('2026-12-26T00:00:00Z')).toBe('later');expect(group(null)).toBe('none');expect(group('2026-12-17T00:00:00Z','DONE')).toBe('done');
+ });
  it('preserves Space/List/Task structure and provisions one personal location under concurrent retries',async()=>{
   const a=await actor('alice');const [x,y]=await Promise.all([ensurePersonalSpace(db,a),ensurePersonalSpace(db,a)]);expect(x).toEqual(y);expect(await db.prepare("SELECT count(*) n FROM PersonalSpace WHERE userId='alice'").first()).toEqual({n:1});
   expect(await db.prepare('SELECT spaceId FROM List WHERE id=?').bind(x.listId).first()).toEqual({spaceId:x.spaceId});
