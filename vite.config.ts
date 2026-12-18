@@ -1,5 +1,5 @@
 import vinext from "vinext";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 import {version} from "./package.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
@@ -11,6 +11,18 @@ const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
 
 const { d1, r2 } = hostingConfig;
+
+const versionedBrowserAssets:Plugin={
+  name:'sav3-versioned-browser-assets',apply:'build',enforce:'post',
+  outputOptions(options){
+    if(this.environment.name!=='client')return;
+    return {...options,
+      entryFileNames:`_next/static/chunks/[name]-[hash]-${version}.js`,
+      chunkFileNames:`_next/static/chunks/[name]-[hash]-${version}.js`,
+      assetFileNames:`_next/static/assets/[name]-[hash]-${version}[extname]`,
+    };
+  },
+};
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
@@ -47,11 +59,6 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
-    environments: {client: {build: {rolldownOptions: {output: {
-      entryFileNames: `_next/static/chunks/[name]-[hash]-${version}.js`,
-      chunkFileNames: `_next/static/chunks/[name]-[hash]-${version}.js`,
-      assetFileNames: `_next/static/assets/[name]-[hash]-${version}[extname]`,
-    }}}}},
     server: {
       ...(managedLinux
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
@@ -62,6 +69,7 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       vinext(),
+      versionedBrowserAssets,
       sites({ mockAuth: !managedLinux }),
       connectorPreview(),
       cloudflare({

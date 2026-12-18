@@ -13,6 +13,8 @@ const modules=readdirSync('dist/server',{recursive:true})
 const manifest=JSON.parse(readFileSync('dist/client/.vite/manifest.json','utf8'));
 const paths=[...new Set(Object.values(manifest).flatMap(entry=>[entry.file,...entry.css??[]]))];
 if(!paths.length)throw new Error('The browser asset manifest is empty.');
+const {version}=JSON.parse(readFileSync('package.json','utf8'));
+if(paths.some(path=>!path.includes('-'+version+'.')))throw new Error('Browser assets must be isolated by application version.');
 for(const fallback of [false,true]){
 const mf=new Miniflare({modules,modulesRoot:resolve('dist/server'),compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],...(fallback?{serviceBindings:{ASSETS:()=>new Response('Not found',{status:404})}}:{assets:{directory:resolve('dist/client'),binding:'ASSETS',routerConfig:{has_user_worker:true,invoke_user_worker_ahead_of_assets:true}}})});
 try {
