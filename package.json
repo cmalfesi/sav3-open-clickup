@@ -1,6 +1,6 @@
 {
   "name": "sav3-open-clickup-lab",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
@@ -15,7 +15,7 @@
     "test": "vitest run",
     "prisma:generate": "prisma generate",
     "prepare:data": "node scripts/prepare-private-data.mjs",
-    "test:worker": "node --import tsx scripts/verify-worker.ts"
+    "test:worker": "node scripts/verify-build-assets.mjs && node --import tsx scripts/verify-worker.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
