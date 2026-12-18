@@ -1,6 +1,7 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
+import {version} from "./package.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
 import { sites } from "./scripts/vite/sites-vite-plugin";
@@ -46,6 +47,11 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    environments: {client: {build: {rolldownOptions: {output: {
+      entryFileNames: `_next/static/chunks/[name]-[hash]-${version}.js`,
+      chunkFileNames: `_next/static/chunks/[name]-[hash]-${version}.js`,
+      assetFileNames: `_next/static/assets/[name]-[hash]-${version}[extname]`,
+    }}}}},
     server: {
       ...(managedLinux
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
