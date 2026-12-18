@@ -1,24 +1,8 @@
 "use client";
-import { useEffect, useState } from 'react';
-import { useSiteRouter } from '@/lib/site-navigation';
-import * as Popover from '@radix-ui/react-popover';
-import { Inbox } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { es } from 'date-fns/locale';
-import { useNotifications,useMarkNotificationsRead,type NotificationItem } from '@/lib/hooks';
-import { Avatar } from '@/components/ui/avatar';
-import { apiGet,apiSend } from '@/lib/api';
-type Pref={mentions:number;assigned:number;comments:number};
-export function InboxButton(){
- const router=useSiteRouter(),{data}=useNotifications(),markRead=useMarkNotificationsRead();
- const [open,setOpen]=useState(false),[filter,setFilter]=useState('all'),[settings,setSettings]=useState(false),[pref,setPref]=useState<Pref|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- useEffect(()=>{if(open&&settings)void apiGet<Pref>('/api/notification-preferences').then(setPref).catch(e=>setError(e.message));},[open,settings]);
- const items=(data?.notifications??[]).filter(n=>filter==='all'||filter==='unread'&&!n.read||filter===n.type),unread=data?.unread??0;
- function select(n:NotificationItem){if(n.task)router.push(`/l/${n.task.listId}?task=${n.task.id}`);markRead.mutate([n.id]);setOpen(false);}
- return <Popover.Root open={open} onOpenChange={setOpen}><Popover.Trigger asChild><button className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-cu-text hover:bg-cu-hover-strong"><Inbox className="h-4 w-4 text-cu-text-secondary"/><span>Inbox</span>{unread>0&&<span className="ml-auto rounded-full bg-cu-purple px-1.5 py-px text-[10px] font-semibold text-white">{unread}</span>}</button></Popover.Trigger>
- <Popover.Portal><Popover.Content side="right" align="start" sideOffset={8} collisionPadding={12} className="z-50 w-[380px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-cu-border bg-cu-panel text-cu-text shadow-lg">
- <div className="flex items-center justify-between border-b border-cu-border px-3 py-2"><span className="text-sm font-semibold">Inbox</span><button className="min-h-11 px-2 text-xs text-cu-purple" onClick={()=>setSettings(!settings)}>{settings?'Volver':'Preferencias'}</button>{unread>0&&!settings&&<button disabled={markRead.isPending} onClick={()=>markRead.mutate(undefined)} className="min-h-11 text-xs text-cu-purple">Marcar todo leído</button>}</div>
- {(error||markRead.isError)&&<p role="alert" className="p-3 text-xs text-red-600">{error||'No pudimos marcar la notificación. Volvé a intentar.'}</p>}
- {settings?<div className="space-y-3 p-4"><p className="text-sm font-medium">Notificaciones dentro del sitio</p>{pref?(['mentions','assigned','comments'] as const).map(key=><label key={key} className="flex min-h-11 items-center gap-3 text-sm"><input disabled={busy} type="checkbox" checked={!!pref[key]} onChange={async e=>{const next={...pref,[key]:+e.target.checked};setBusy(true);setError('');try{await apiSend('/api/notification-preferences','PUT',{mentions:!!next.mentions,assigned:!!next.assigned,comments:!!next.comments});setPref(next);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}/>{{mentions:'Menciones',assigned:'Tareas asignadas',comments:'Comentarios y respuestas'}[key]}</label>):<p className="text-sm">Cargando…</p>}<p className="text-xs text-cu-text-secondary">Se aplican a los avisos nuevos. Solo recibís avisos de tareas a las que tenés acceso.</p></div>:<><div className="flex flex-wrap gap-1 border-b border-cu-border p-2" aria-label="Filtrar notificaciones">{[['all','Todas'],['mention','Menciones'],['assigned','Asignadas'],['unread','No leídas']].map(([id,label])=><button key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)} className={`min-h-11 rounded px-2 text-xs ${filter===id?'bg-cu-purple-light font-semibold text-cu-purple':'hover:bg-cu-hover'}`}>{label}</button>)}</div><div className="max-h-[min(440px,60vh)] overflow-y-auto">{!items.length&&<p className="p-8 text-center text-sm text-cu-text-secondary">No hay notificaciones en este filtro.</p>}{items.map(n=><div key={n.id} className="border-b border-cu-border"><button onClick={()=>select(n)} className={`flex w-full items-start gap-2.5 border-b border-cu-border p-3 text-left ${!n.read?'bg-cu-purple-light/50':''}`}>{n.actor&&<Avatar user={n.actor} size="md"/>}<span className="min-w-0 flex-1"><span className="block text-sm"><strong>{n.actor?.name??'Alguien'}</strong> {n.body}</span>{n.task&&<span className="block truncate text-xs text-cu-text-secondary">{n.task.name}</span>}<span className="mt-1 block text-xs text-cu-text-tertiary">{formatDistanceToNow(new Date(n.createdAt),{addSuffix:true,locale:es})}</span></span>{!n.read&&<span aria-label="No leída" className="mt-1.5 h-2 w-2 rounded-full bg-cu-purple"/>}</button>{n.task&&<button className="mb-2 ml-3 rounded border border-cu-border px-2 py-1 text-xs text-cu-text-secondary" onClick={async()=>{setError('');try{await apiSend('/api/notifications/snooze','POST',{id:n.id,dueAt:Date.now()+3600000});markRead.mutate([n.id]);}catch(e){setError((e as Error).message)}}}>Recordar en 1 hora</button>}</div>)}</div><p className="px-3 py-2 text-[11px] text-cu-text-tertiary">Últimas 200 notificaciones · actualización cada 30 s</p></>}
- </Popover.Content></Popover.Portal></Popover.Root>;
-}
+import {Inbox} from 'lucide-react';
+import {usePathname} from 'next/navigation';
+import {useQuery} from '@tanstack/react-query';
+import {apiGet} from '@/lib/api';
+import {useWorkspace} from '../workspace-context';
+import type {PersonalInboxPage} from '@/lib/personal-work-model';
+export function InboxButton(){const path=usePathname(),{currentUser}=useWorkspace();const {data}=useQuery({queryKey:['personal-work','inbox-count',currentUser.id],queryFn:()=>apiGet<PersonalInboxPage>('/api/personal/inbox'),refetchInterval:30000});return <a href="/inbox" aria-current={path==='/inbox'?'page':undefined} className={'flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-cu-hover-strong '+(path==='/inbox'?'bg-cu-purple-light text-cu-purple':'text-cu-text')}><Inbox className="h-4 w-4"/><span>Inbox</span>{!!data?.unread&&<span className="ml-auto rounded-full bg-cu-purple px-2 text-xs text-white">{data.unread}</span>}</a>;}

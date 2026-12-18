@@ -80,6 +80,8 @@ export async function getWorkspaceTree() {
   });
   if (!workspace) return workspace;
   const a = actor();
+  const personal=await getD1().prepare('SELECT spaceId FROM PersonalSpace WHERE userId=?').bind(a.user.id).first<{spaceId:string}>();
+  workspace.spaces=workspace.spaces.filter(s=>s.id!==personal?.spaceId);
   const visibleList = (l: (typeof workspace.spaces)[number]["lists"][number]) => { l._count.tasks = a.access.resources("TASK").filter(t=>t.listId===l.id&&a.access.can("TASK",t.id)).length; return a.access.visibleList(l.id); };
   workspace.spaces = workspace.spaces.map(s=>({...s,lists:s.lists.filter(visibleList),folders:s.folders.map(f=>({...f,lists:f.lists.filter(visibleList)})).filter(f=>f.lists.length>0)})).filter(s=>a.access.can("SPACE",s.id)||s.lists.length>0||s.folders.length>0);
   // Assignment directory includes workspace members without granting them login or resource access.

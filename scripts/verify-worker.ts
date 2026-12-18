@@ -55,6 +55,22 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
   const r=await mf.dispatchFetch('https://site.test'+path,{method,headers:{...native,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const data=await r.json();if(r.status!==expected)throw new Error(path+' '+r.status+' '+JSON.stringify(data));return data;
  }
+ // Personal surfaces use the compiled router and the same ordinary task APIs.
+ const personal=await web('/api/personal/space','POST',{}) as {listId:string};
+ const personalTask=await web('/api/tasks','POST',{listId:personal.listId,name:'Personal fixture',assigneeIds:['qa']},201) as {id:string};
+ const assigned=await web('/api/personal/tasks?mode=assigned') as {tasks:{id:string}[]};
+ if(!assigned.tasks.some(t=>t.id===personalTask.id))throw new Error('Assigned view missed a personal assignment');
+ await web('/api/personal/home','POST',{taskId:personalTask.id,action:'seen'});
+ const home=await web('/api/personal/tasks?mode=home') as typeof assigned;
+ if(home.tasks.some(t=>t.id===personalTask.id))throw new Error('Seen task remains in Home');
+ const personalStillAssigned=await web('/api/personal/tasks?mode=assigned') as typeof assigned;
+ if(!personalStillAssigned.tasks.some(t=>t.id===personalTask.id))throw new Error('Home dismissal changed assignment');
+ await web('/api/personal/watch','POST',{taskId:personalTask.id,following:true});
+ const watching=await web('/api/personal/tasks?mode=watching') as typeof assigned;
+ if(!watching.tasks.some(t=>t.id===personalTask.id))throw new Error('Watcher view missed followed task');
+ const inbox=await web('/api/personal/inbox') as {items:unknown[]};if(!Array.isArray(inbox.items))throw new Error('Inbox route missing');
+ const anonymousPersonal=await mf.dispatchFetch('https://site.test/api/personal/tasks?mode=assigned');if(anonymousPersonal.status!==401)throw new Error('Personal page exposed anonymously');
+ console.log('Compiled personal Space, assignee view, isolated Home dismissal, Watcher and Inbox routes passed');
  // AI work uses real compiled web + authenticated MCP routes, never production records.
  const aiTask=await web('/api/tasks','POST',{listId:'l',name:'AI isolated fixture',description:'Original description'},201) as {id:string};
  await web('/api/tasks/'+aiTask.id,'PATCH',{description:'Original description'});

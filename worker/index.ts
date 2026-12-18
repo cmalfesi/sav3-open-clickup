@@ -1,6 +1,6 @@
-import {aiWorkRoute} from '../lib/ai-work-route';
-import { initializeEmptyWorkspace, ownerEnrollmentStatus } from '../lib/empty-workspace';
+import {personalWorkRoute} from '../lib/personal-work-service';
 import {presenceRoute} from '../lib/presence-service';
+import {aiWorkRoute} from '../lib/ai-work-route';
 import {workflowRoute} from "../lib/workflow-route";
 import {runScheduledWork} from "../lib/automation-service";
 import {operationalRoute} from "../lib/operational-route";
@@ -40,15 +40,10 @@ const worker = {
       return env.ASSETS?.fetch(request) ?? new Response("Not found", { status: 404 });
     }
     if (!env.DB) return privateResponse(Response.json({error:"Espacio no disponible."},{status:503}));
-    if (url.pathname === '/api/auth/owner-status') {
-      return privateResponse(request.method === 'GET' || request.method === 'HEAD'
-        ? Response.json(ownerEnrollmentStatus(request, env))
-        : new Response(null, {status:405}));
-    }
-    await initializeEmptyWorkspace(env.DB, request, env);
     const loaded = await loadActor(env.DB, request);
     const isMcp=url.pathname==='/mcp'||url.pathname==='/api/integrations/mcp';
     const actor=loaded?{...loaded,channel:(isMcp?'mcp':loaded.kind==='token'?'api':'web') as 'mcp'|'api'|'web'}:null;
+    const personalResponse=await personalWorkRoute(request,env.DB,actor);if(personalResponse)return privateResponse(personalResponse);
     const aiResponse=await aiWorkRoute(request,env.DB,actor);if(aiResponse)return privateResponse(aiResponse);
     if(url.pathname==='/api/auth/capabilities')return privateResponse(Response.json({google:googleReady(env),email:mailReady(env)}));
     const presence=await presenceRoute(request,env.DB,actor);if(presence)return privateResponse(presence);

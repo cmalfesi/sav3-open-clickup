@@ -1,5 +1,6 @@
 "use client";
 
+import {FollowTaskButton} from "./follow-button";
 import {ParentTaskLink} from "./parent-task-link";
 import {AiPrompt,AiWorkPanel,useTaskAi} from './ai-work';
 import {ReminderControl} from "./reminder-control";
@@ -133,6 +134,7 @@ export function TaskModal({
                 <span className="min-w-0 truncate text-[13px] text-cu-text-tertiary">in {task.list.name}</span>
                 <div className="ml-auto flex shrink-0 items-center gap-1">
                   {task.menuPermissions?.canRemind&&<ReminderControl key={task.id} taskId={taskId} open={reminderTask===taskId} onOpenChange={open=>setReminderTask(open?taskId:null)}/>}
+                  <FollowTaskButton taskId={taskId} following={task.watchers.some(w=>w.user.id===currentUser.id)}/>
                   <TaskMenu key={task.id} task={task} onClose={onClose} onOpenTask={onOpenTask} onShowDependencies={()=>reveal(dependenciesRef.current)} onShowFields={()=>reveal(fieldsRef.current)} onReminder={()=>setReminderTask(taskId)}/>
                   <TaskExpandButton expanded={expanded} onToggle={()=>setExpanded(value=>!value)}/>
                   <Dialog.Close aria-label="Close" className="rounded p-1.5 text-cu-text-tertiary hover:bg-cu-hover">

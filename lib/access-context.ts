@@ -14,13 +14,14 @@ export type Resource = {
     parentType?: ResourceType;
     listId?: string;
     name?: string;
+    personalUserId?: string | null;
 };
 const ranks: Record<Level, number> = { NONE: 0, VIEW: 1, COMMENT: 2, EDIT: 3 };
 export class Access {
     private nodes = new Map<string, Resource>();
     private grants = new Map<string, Level>();
     private restricted = new Set<string>();
-    constructor(public role: Role, public scopeAll: boolean, resources: Resource[], grants: Grant[], restricted: string[] = []) {
+    constructor(public role: Role, public scopeAll: boolean, resources: Resource[], grants: Grant[], restricted: string[] = [], private readonly userId?: string) {
         resources.forEach(r => this.nodes.set(`${r.type}:${r.id}`, r));
         grants.forEach(g => this.grants.set(`${g.resourceType}:${g.resourceId}`, g.level));
         restricted.forEach(k => this.restricted.add(k));
@@ -32,8 +33,12 @@ export class Access {
             return "NONE";
         if (this.admin)
             return "EDIT";
-        visited.add(key);
         const n = this.nodes.get(key)!;
+        if(n.personalUserId) {
+            if(n.personalUserId!==this.userId)return "NONE";
+            return this.role === "GUEST" ? "VIEW" : "EDIT";
+        }
+        visited.add(key);
         const direct = this.grants.get(key);
         let level: Level = direct ?? (this.restricted.has(key) ? "NONE" : n.parentId && n.parentType ? this.level(n.parentType, n.parentId, visited) : this.scopeAll ? "EDIT" : "NONE");
         if (this.role === "GUEST" && ranks[level] > 1)

@@ -33,6 +33,7 @@ export function putSavedTask(qc: QueryClient, listId: string | undefined, task: 
     tasks.sort((a,b)=>a.position-b.position);
     return {...old,tasks};
   });
+  void qc.invalidateQueries({queryKey:["personal-work"]});
   qc.setQueryData<TaskDetail>(["task",task.id], old => old ? {...old,...task} : old);
   if(task.parentId)qc.setQueryData<TaskDetail>(["task",task.parentId],old=>{
     if(!old)return old;
@@ -100,6 +101,7 @@ export function taskUpdateOptions(qc: QueryClient, listId: string | undefined) {
       }
       void qc.invalidateQueries({queryKey:["task",taskId]});
       void qc.invalidateQueries({queryKey:["my-tasks"]});
+      void qc.invalidateQueries({queryKey:["personal-work"]});
     },
   };
 }

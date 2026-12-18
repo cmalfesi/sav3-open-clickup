@@ -30,11 +30,11 @@ export function TaskMenu({task,onClose,onOpenTask,onShowFields,onShowDependencie
  const otherLists=workspace.spaces.flatMap(s=>[...s.lists,...s.folders.flatMap(f=>f.lists)]).filter(l=>moveLists.has(l.id));
  const move=useMutation({
   mutationFn:(target:string)=>apiSend<{listId:string}>(`/api/tasks/${taskId}/move`,"POST",{listId:target}),
-  onSuccess:r=>{void qc.invalidateQueries({queryKey:["list",listId]});router.push(taskPath(r.listId,taskId));},
+  onSuccess:r=>{void qc.invalidateQueries({queryKey:["personal-work"]});if(onOpenTask){onOpenTask(taskId,r.listId);return;}void qc.invalidateQueries({queryKey:["list",listId]});router.push(taskPath(r.listId,taskId));},
  });
  const remove=useMutation({
   mutationFn:()=>apiSend(`/api/tasks/${taskId}`,"DELETE"),
-  onSuccess:()=>{void qc.invalidateQueries({queryKey:["list",listId]});if(task.parentId)void qc.invalidateQueries({queryKey:["task",task.parentId]});qc.removeQueries({queryKey:["task",taskId],exact:true});onClose();},
+  onSuccess:()=>{void qc.invalidateQueries({queryKey:["personal-work"]});void qc.invalidateQueries({queryKey:["list",listId]});if(task.parentId)void qc.invalidateQueries({queryKey:["task",task.parentId]});qc.removeQueries({queryKey:["task",taskId],exact:true});onClose();},
  });
  const busy=save.isPending||duplicate.isPending||move.isPending||update.isPending||remove.isPending;
  const show=(kind:typeof dialog)=>{setName(task.name);setError('');setDialog(kind);};

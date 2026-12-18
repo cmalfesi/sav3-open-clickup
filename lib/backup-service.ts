@@ -2,9 +2,9 @@ import {googleDriveUrl,DRIVE_MIME} from './comment-model';
 import {createHash} from 'node:crypto';
 import {AccessError} from './access-context';
 // Explicit allowlist. Credentials, sessions, invitations, OAuth state and delivery secrets never leave the site.
-export const backupTables=['User','Workspace','WorkspaceMember','Space','Folder','List','Status','CustomField','CustomFieldOption','CustomFieldLocation','CustomFieldRevision','Task','TaskAssignee','TaskWatcher','Tag','TaskTag','CustomFieldValue','Checklist','ChecklistItem','Comment','CommentReaction','Activity','Attachment','TimeEntry','TaskDependency','View','Favorite','TaskTemplate','TemplateMetadata','HierarchyTemplate','AccountAccess','ResourceGrant','ResourcePolicy','Dashboard','DashboardDocument','DashboardHistory','ReportSchedule','ReportDelivery','Notification','NotificationPreference','UserListPreference','UserViewPreference','AccessAudit','TrashEntity','StageTransition','Reminder','AutomationRule','AutomationRun','AiTaskWork'] as const;
+export const backupTables=['User','Workspace','WorkspaceMember','Space','Folder','List','Status','CustomField','CustomFieldOption','CustomFieldLocation','CustomFieldRevision','Task','TaskAssignee','TaskWatcher','Tag','TaskTag','CustomFieldValue','Checklist','ChecklistItem','Comment','CommentReaction','Activity','Attachment','TimeEntry','TaskDependency','View','Favorite','TaskTemplate','TemplateMetadata','HierarchyTemplate','AccountAccess','ResourceGrant','ResourcePolicy','Dashboard','DashboardDocument','DashboardHistory','ReportSchedule','ReportDelivery','Notification','NotificationPreference','UserListPreference','UserViewPreference','AccessAudit','TrashEntity','StageTransition','Reminder','AutomationRule','AutomationRun','AiTaskWork','PersonalSpace','PersonalTaskState','NotificationState'] as const;
 type Row=Record<string,string|number|null>;
-export type Backup={format:'sav3-workspace';schema:1;createdAt:string;tables:Record<string,Row[]>;checksums:Record<string,string>;files:{key:string;mime:string;data:string;checksum:string}[]};
+export type Backup={format:'sav3-workspace';schema:1|2;createdAt:string;tables:Record<string,Row[]>;checksums:Record<string,string>;files:{key:string;mime:string;data:string;checksum:string}[]};
 const hash=(s:string|Uint8Array)=>createHash('sha256').update(s).digest('hex');
 function fileRecords(tables:Backup['tables']){
  const records=tables.Attachment.filter(a=>{if(a.mime!==DRIVE_MIME||String(a.url).startsWith('/api/files/')||String(a.url).startsWith('/restored-files/'))return true;try{googleDriveUrl(String(a.url));return false;}catch{throw new AccessError(400,'Enlace de Drive inválido.');}}).map(a=>({id:String(a.id),url:String(a.url),name:String(a.name),mime:String(a.mime)}));
@@ -24,12 +24,13 @@ export async function makeBackup(db:D1Database,bucket?:R2Bucket,staticFiles?:(pa
  bytes+=data.byteLength*1.4;if(bytes>24*1024*1024)throw new AccessError(413,'Los adjuntos superan 24 MB. Usá el procedimiento por lotes documentado.');
  const binary=new Uint8Array(data);files.push({key,mime,data:Buffer.from(binary).toString('base64'),checksum:hash(binary)});
  }
- return {format:'sav3-workspace',schema:1,createdAt:new Date().toISOString(),tables,checksums,files};
+ return {format:'sav3-workspace',schema:2,createdAt:new Date().toISOString(),tables,checksums,files};
 }
 export function validateBackup(raw:unknown):Backup{
  if(!raw||typeof raw!=='object')throw new AccessError(400,'Respaldo inválido.');
- const b=raw as Backup;if(b.format!=='sav3-workspace'||b.schema!==1||!b.tables||!b.checksums||!Array.isArray(b.files))throw new AccessError(400,'Formato no compatible.');
+ const b=raw as Backup;if(b.format!=='sav3-workspace'||![1,2].includes(b.schema)||!b.tables||!b.checksums||!Array.isArray(b.files))throw new AccessError(400,'Formato no compatible.');
  for(const name of Object.keys(b.tables)){if(!backupTables.includes(name as typeof backupTables[number]))throw new AccessError(400,'Tabla no admitida.');if(!Array.isArray(b.tables[name])||hash(JSON.stringify(b.tables[name]))!==b.checksums[name])throw new AccessError(400,'Checksum incorrecto en '+name);}
+ for(const name of b.schema===1?['PersonalSpace','PersonalTaskState','NotificationState']:[])if(!b.tables[name]){b.tables[name]=[];b.checksums[name]=hash('[]');}
  if(!b.tables.AiTaskWork){b.tables.AiTaskWork=[];b.checksums.AiTaskWork=hash('[]');}
  for(const name of backupTables)if(!b.tables[name])throw new AccessError(400,'Tabla faltante: '+name);
  for(const file of b.files)if(hash(Buffer.from(file.data,'base64'))!==file.checksum)throw new AccessError(400,'Adjunto dañado.');
@@ -68,7 +69,7 @@ export async function streamBackup(db:D1Database,bucket:R2Bucket|undefined,stati
  const tables:Record<string,Row[]>={},checksums:Record<string,string>={};for(let i=0;i<backupTables.length;i++){tables[backupTables[i]]=results[i].results as Row[];checksums[backupTables[i]]=hash(JSON.stringify(results[i].results));}
  const createdAt=new Date().toISOString(),encoder=new TextEncoder();
  async function* chunks(){
- yield encoder.encode(JSON.stringify({format:'sav3-workspace',schema:1,createdAt,tables,checksums}).slice(0,-1)+',"files":[');
+ yield encoder.encode(JSON.stringify({format:'sav3-workspace',schema:2,createdAt,tables,checksums}).slice(0,-1)+',"files":[');
  let first=true;
  for(const attachment of fileRecords(tables)){let body:ReadableStream<Uint8Array>|null=null;const url=String(attachment.url),key=String(attachment.id);let mime=String(attachment.mime);
  if(url.startsWith('/api/files/')){const object=await bucket?.get(key);body=object?.body??null;mime=object?.httpMetadata?.contentType??mime;}

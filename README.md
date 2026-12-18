@@ -498,3 +498,7 @@ Administrators configure suggested prompts, common rules and exact allowed chat
 domains in **Settings → Trabajo con IA**. Existing **Conexiones LLM** provides
 authentication; credentials never belong in task prompts. See
 `docs/PRD-trabajo-con-ia.md` and ADR 0041 for API contracts and acceptance criteria.
+
+### Trabajo personal (0.16.0)
+
+Home permite filtrar tareas y quitar elementos de forma personal y reversible. Inbox se abre como página completa. Mis tareas contiene Asignadas a mí (por assignee), Watcher y Lista Personal. El ojo de la tarjeta controla el seguimiento del usuario actual. Lista Personal crea un Space ordinario reservado al titular y los administradores globales. Las tarjetas se abren sin salir de estas vistas. Ver [decisión 0044](docs/decisions/0044-personal-work-and-spaces.md) y [notas 0.16.0](docs/releases/0.16.0.md).
