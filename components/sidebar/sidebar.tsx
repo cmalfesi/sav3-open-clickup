@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { WorkspaceBrand } from "@/components/workspace-brand";
 import { workspaceLogoVersion } from "@/lib/workspace-branding";
@@ -92,7 +93,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
         />
         <InboxButton />
         <button type="button" aria-expanded={myTasksOpen} aria-controls="my-tasks-nav" className="flex min-h-10 w-full items-center gap-2.5 rounded px-2 text-sm text-cu-text hover:bg-cu-hover-strong" onClick={()=>setMyTasksOpen(v=>!v)}>{myTasksOpen?<ChevronDown className="h-4 w-4"/>:<ChevronRight className="h-4 w-4"/>}Mis tareas</button>
-        {myTasksOpen&&<div id="my-tasks-nav" className="pl-5">{[['/my-tasks/assigned','Asignadas a mí',ListTodo],['/my-tasks/watching','Watcher',Eye],['/my-tasks/personal','Lista Personal',LockKeyhole]].map(([href,label,Icon])=>{const Glyph=Icon as typeof Eye;return <a key={String(href)} href={String(href)} aria-current={pathname===href?'page':undefined} className={'flex min-h-10 items-center gap-2 rounded px-2 text-sm hover:bg-cu-hover-strong '+(pathname===href?'bg-cu-purple-light text-cu-purple':'text-cu-text')}><Glyph className="h-4 w-4"/>{String(label)}</a>;})}</div>}
+        {myTasksOpen&&<div id="my-tasks-nav" className="pl-5">{[['/my-tasks/assigned','Asignadas a mí',ListTodo],['/my-tasks/watching','Watcher',Eye],['/my-tasks/personal','Lista Personal',LockKeyhole]].map(([href,label,Icon])=>{const Glyph=Icon as typeof Eye;return <Link prefetch={false} key={String(href)} href={String(href)} aria-current={pathname===href?'page':undefined} className={'flex min-h-10 items-center gap-2 rounded px-2 text-sm hover:bg-cu-hover-strong '+(pathname===href?'bg-cu-purple-light text-cu-purple':'text-cu-text')}><Glyph className="h-4 w-4"/>{String(label)}</Link>;})}</div>}
 
         <NavItem icon={<LayoutGrid className="h-4 w-4" />} label="Dashboards" onClick={() => router.push("/dashboards")} />
       </nav>
@@ -407,7 +408,8 @@ function ListItemRow({ list, depth }: { list: ListNode & { spaceId?: string }; d
   }
 
   return (
-    <a
+    <Link
+      prefetch={false}
       href={`/l/${list.id}`}
       onDoubleClick={(e) => { e.preventDefault(); setRenaming(true); }}
       className={cn(
@@ -431,7 +433,7 @@ function ListItemRow({ list, depth }: { list: ListNode & { spaceId?: string }; d
           }}
         />
       </span>
-    </a>
+    </Link>
   );
 }
 
