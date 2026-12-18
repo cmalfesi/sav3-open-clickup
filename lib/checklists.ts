@@ -21,7 +21,7 @@ async function validateAssignee(taskId:string,userId:string|null|undefined) {
   ]);
   const member=members.results[0] as {role:Role;scopeAll:number;enabled:number}|undefined;
   const resources=(['SPACE','LIST','TASK','DASHBOARD'] as const).flatMap(type=>a.access.resources(type));
-  if(!member||(!!member.enabled&&!new Access(member.role,!!member.scopeAll,resources,grants.results as Grant[],(policies.results as {resourceType:string;resourceId:string}[]).map(p=>`${p.resourceType}:${p.resourceId}`)).can('TASK',taskId)))
+  if(!member||(!!member.enabled&&!new Access(member.role,!!member.scopeAll,resources,grants.results as Grant[],(policies.results as {resourceType:string;resourceId:string}[]).map(p=>`${p.resourceType}:${p.resourceId}`),userId).can('TASK',taskId)))
     throw new AccessError(400,'Elegí un miembro del equipo. Si tiene acceso habilitado, también debe poder ver esta tarea.');
 }
 export async function addChecklistItem(checklistId:string,input:z.infer<typeof checklistItemInput>) {
@@ -56,7 +56,7 @@ async function taskPeople(taskId:string){
  ]);
  const resources=(['SPACE','LIST','TASK','DASHBOARD'] as const).flatMap(type=>a.access.resources(type));
  const restricted=(policies.results as {resourceType:string;resourceId:string}[]).map(p=>`${p.resourceType}:${p.resourceId}`);
- return (members.results as (import('./queries').UserLite&{role:Role;scopeAll:number;enabled:number})[]).map(user=>({...user,canReadTask:new Access(user.role,!!user.scopeAll,resources,(grants.results as (Grant&{userId:string})[]).filter(g=>g.userId===user.id),restricted).can('TASK',taskId)}));
+ return (members.results as (import('./queries').UserLite&{role:Role;scopeAll:number;enabled:number})[]).map(user=>({...user,canReadTask:new Access(user.role,!!user.scopeAll,resources,(grants.results as (Grant&{userId:string})[]).filter(g=>g.userId===user.id),restricted,user.id).can('TASK',taskId)}));
 }
 /** Inactive workspace members can receive planning assignments without gaining access. */
 export async function checklistAssignees(taskId:string){

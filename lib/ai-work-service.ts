@@ -51,7 +51,7 @@ async function accessFor(db: D1Database, userId: string, resources: Awaited<Retu
     db.prepare('SELECT resourceType,resourceId FROM ResourcePolicy WHERE restricted=1'),
   ]);
   const m = accounts.results[0] as { role: Actor['role']; scopeAll: number; notices: number } | undefined;
-  return m ? { access: new Access(m.role, !!m.scopeAll, resources, grants.results as Grant[], (policies.results as {resourceType:string;resourceId:string}[]).map(r => r.resourceType + ':' + r.resourceId)), notices: !!m.notices } : null;
+  return m ? { access: new Access(m.role, !!m.scopeAll, resources, grants.results as Grant[], (policies.results as {resourceType:string;resourceId:string}[]).map(r => r.resourceType + ':' + r.resourceId),userId), notices: !!m.notices } : null;
 }
 export async function getAiWork(db: D1Database, a: Actor, taskId: string) {
   a.access.assert('TASK', taskId);

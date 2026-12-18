@@ -18,6 +18,9 @@ import {
   Folder as FolderIcon,
   FolderOpen,
   List as ListIcon,
+  Eye,
+  LockKeyhole,
+  ListTodo,
   Settings,
   Bell,
   PanelLeftClose,
@@ -41,6 +44,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
   const { workspace, favorites, authorization } = useWorkspace();
   const { createSpace } = useHierarchy();
   const [creatingSpace, setCreatingSpace] = useState(false);
+  const [myTasksOpen,setMyTasksOpen]=useState(true);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -87,6 +91,9 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
           onClick={() => router.push("/home")}
         />
         <InboxButton />
+        <button type="button" aria-expanded={myTasksOpen} aria-controls="my-tasks-nav" className="flex min-h-10 w-full items-center gap-2.5 rounded px-2 text-sm text-cu-text hover:bg-cu-hover-strong" onClick={()=>setMyTasksOpen(v=>!v)}>{myTasksOpen?<ChevronDown className="h-4 w-4"/>:<ChevronRight className="h-4 w-4"/>}Mis tareas</button>
+        {myTasksOpen&&<div id="my-tasks-nav" className="pl-5">{[['/my-tasks/assigned','Asignadas a mí',ListTodo],['/my-tasks/watching','Watcher',Eye],['/my-tasks/personal','Lista Personal',LockKeyhole]].map(([href,label,Icon])=>{const Glyph=Icon as typeof Eye;return <a key={String(href)} href={String(href)} aria-current={pathname===href?'page':undefined} className={'flex min-h-10 items-center gap-2 rounded px-2 text-sm hover:bg-cu-hover-strong '+(pathname===href?'bg-cu-purple-light text-cu-purple':'text-cu-text')}><Glyph className="h-4 w-4"/>{String(label)}</a>;})}</div>}
+
         <NavItem icon={<LayoutGrid className="h-4 w-4" />} label="Dashboards" onClick={() => router.push("/dashboards")} />
       </nav>
 
@@ -206,7 +213,7 @@ function UserSwitcher() {
           sideOffset={6}
           className="z-50 min-w-[220px] rounded-lg border border-cu-border bg-cu-panel p-1 shadow-lg"
         >
-          <div className="px-2 py-1.5 text-xs text-cu-text-secondary">Mi cuenta</div>
+          <div className="px-2 py-1.5 text-xs text-cu-text-secondary">Cuenta de SAV3</div>
           <DropdownMenu.Separator className="my-1 h-px bg-cu-border" />
           <DropdownMenu.Item
             onSelect={() => setProfileOpen(true)}

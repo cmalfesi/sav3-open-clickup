@@ -14,7 +14,7 @@ export async function createNotifications(opts:{recipientIds:string[];actorId:st
    db.prepare('SELECT resourceType,resourceId FROM ResourcePolicy WHERE restricted=1')]);
   const m=account.results[0] as {role:import('./access-context').Role;scopeAll:number;mentions:number;assigned:number;comments:number}|undefined;
   if(!m || !m[opts.type==='mention'?'mentions':opts.type==='comment'?'comments':'assigned'])continue;
-  const access=new Access(m.role,!!m.scopeAll,resources,grants.results as import('./access-context').Grant[],(policies.results as {resourceType:string;resourceId:string}[]).map(p=>`${p.resourceType}:${p.resourceId}`));
+  const access=new Access(m.role,!!m.scopeAll,resources,grants.results as import('./access-context').Grant[],(policies.results as {resourceType:string;resourceId:string}[]).map(p=>`${p.resourceType}:${p.resourceId}`),userId);
   if(!access.can('TASK',opts.taskId))continue;
   data.push({userId,actorId:opts.actorId,taskId:opts.taskId,type:opts.type,body:opts.body});
  }

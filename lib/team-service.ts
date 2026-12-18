@@ -15,9 +15,9 @@ type User = Actor["user"];
 async function rows<T>(db: D1Database, sql: string, ...args: (string | number)[]) { return (await db.prepare(sql).bind(...args).all<T>()).results; }
 function graphStatements(db: D1Database) {
     return [
-        db.prepare('SELECT id,name FROM Space'),
-        db.prepare('SELECT id,name,spaceId FROM List'),
-        db.prepare("SELECT id,name,listId,parentId FROM Task WHERE NOT EXISTS(SELECT 1 FROM TrashEntity e WHERE e.kind='TASK' AND e.entityId=Task.id)"),
+        db.prepare('SELECT s.id,s.name,p.userId personalUserId FROM Space s LEFT JOIN PersonalSpace p ON p.spaceId=s.id'),
+        db.prepare('SELECT l.id,l.name,l.spaceId,p.userId personalUserId FROM List l LEFT JOIN PersonalSpace p ON p.spaceId=l.spaceId'),
+        db.prepare("SELECT t.id,t.name,t.listId,t.parentId,p.userId personalUserId FROM Task t JOIN List l ON l.id=t.listId LEFT JOIN PersonalSpace p ON p.spaceId=l.spaceId WHERE NOT EXISTS(SELECT 1 FROM TrashEntity e WHERE e.kind='TASK' AND e.entityId=t.id)"),
         db.prepare("SELECT id,name FROM Dashboard WHERE NOT EXISTS(SELECT 1 FROM TrashEntity e WHERE e.kind='DASHBOARD' AND e.entityId=Dashboard.id)"),
     ];
 }
@@ -103,7 +103,7 @@ export async function loadActor(db: D1Database, req: Request): Promise<Actor | n
     const policies = accessRows[5].results as {resourceType:string;resourceId:string}[];
     const safeUser = { id: user!.id, email: user!.email, name: user!.name, color: user!.color, avatarUrl: user!.avatarUrl };
     const clientId = req.headers.get("x-sav3-client") ?? "";
-    return { permissionRevision:digest(JSON.stringify({role,scopeAll,grants,policies,profile:safeUser,fields:accessRows[6].results})), integrationId, tokenScope, clientId: /^[a-f0-9-]{36}$/i.test(clientId) ? clientId : undefined, user: safeUser, role, workspaceId: WORKSPACE, kind, sessionId, access: new Access(role, scopeAll, resources, grants, policies.map(p => `${p.resourceType}:${p.resourceId}`)) };
+    return { permissionRevision:digest(JSON.stringify({role,scopeAll,grants,policies,profile:safeUser,fields:accessRows[6].results})), integrationId, tokenScope, clientId: /^[a-f0-9-]{36}$/i.test(clientId) ? clientId : undefined, user: safeUser, role, workspaceId: WORKSPACE, kind, sessionId, access: new Access(role, scopeAll, resources, grants, policies.map(p => `${p.resourceType}:${p.resourceId}`),safeUser.id) };
 }
 async function audit(db: D1Database, a: Actor, action: string, target: string) { await db.prepare('INSERT INTO AccessAudit (id,actorId,action,targetId,createdAt) VALUES (?,?,?,?,?)').bind(randomUUID(), a.user.id, action, target, Date.now()).run(); }
 export async function throttle(db: D1Database, key: string, limit = 12) {
