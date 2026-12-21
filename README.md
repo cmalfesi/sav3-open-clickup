@@ -520,3 +520,7 @@ or export browser endpoint capability URLs. The existing Worker cron now runs
 every minute, with durable, retryable delivery. See ADR 0047 for security and
 transport limits and `docs/product/notification-system-plan.md` for the proposed
 broader notification system, including future channels and noise controls.
+
+AI text links (0.17.1): result summaries, limitations, conversations and artifact
+notes automatically link web URLs in a separate tab. Text and history remain
+unchanged, and model output is never interpreted as executable HTML.
