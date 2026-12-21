@@ -13,10 +13,12 @@ export async function createNotifications(opts:{recipientIds:string[];actorId:st
    db.prepare('SELECT resourceType,resourceId,level FROM ResourceGrant WHERE userId=?').bind(userId),
    db.prepare('SELECT resourceType,resourceId FROM ResourcePolicy WHERE restricted=1')]);
   const m=account.results[0] as {role:import('./access-context').Role;scopeAll:number;mentions:number;assigned:number;comments:number}|undefined;
-  if(!m || !m[opts.type==='mention'?'mentions':opts.type==='comment'?'comments':'assigned'])continue;
+  if(!m)continue;
+  const inbox=!!m[opts.type==='mention'?'mentions':opts.type==='comment'?'comments':'assigned'];
   const access=new Access(m.role,!!m.scopeAll,resources,grants.results as import('./access-context').Grant[],(policies.results as {resourceType:string;resourceId:string}[]).map(p=>`${p.resourceType}:${p.resourceId}`),userId);
   if(!access.can('TASK',opts.taskId))continue;
-  data.push({userId,actorId:opts.actorId,taskId:opts.taskId,type:opts.type,body:opts.body});
+  if(!inbox&&opts.type!=='comment')await db.prepare('INSERT OR IGNORE INTO PushEvent(id,userId,taskId,kind,body,createdAt) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),userId,opts.taskId,opts.type==='mention'?'mentions':'assigned',opts.body,Date.now()).run();
+  if(inbox)data.push({userId,actorId:opts.actorId,taskId:opts.taskId,type:opts.type,body:opts.body});
  }
  if(data.length)await prisma.notification.createMany({data});
 }

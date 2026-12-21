@@ -1,3 +1,4 @@
+import {detachPushDevice} from './push-service';
 import {SESSION_IDLE_SECONDS,cookieToken,sessionCookie} from "./session-policy";
 export {cookieName,sessionCookie} from "./session-policy";
 import {nextUserColor} from "./user-colors";
@@ -211,6 +212,7 @@ export async function teamRoute(req: Request, db: D1Database, a: Actor | null, m
         if (path === '/api/auth/logout') {
             if (req.method !== "POST")
                 throw new AccessError(405, "Método no permitido.");
+            await detachPushDevice(db,req,a.user.id);
             if (a.sessionId)
                 await db.prepare('DELETE FROM Session WHERE id=?').bind(a.sessionId).run();
             return Response.json({ ok: true, redirectTo: a.kind === 'native' ? '/signout-with-chatgpt?return_to=%2Flogin' : '/login' }, { headers: { 'Set-Cookie': sessionCookie(req, '', 0) } });

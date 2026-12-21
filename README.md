@@ -502,3 +502,21 @@ authentication; credentials never belong in task prompts. See
 ### Trabajo personal (0.16.0)
 
 Home permite filtrar tareas y quitar elementos de forma personal y reversible. Inbox se abre como página completa. Mis tareas contiene Asignadas a mí (por assignee), Watcher y Lista Personal. El ojo de la tarjeta controla el seguimiento del usuario actual. Lista Personal crea un Space ordinario reservado al titular y los administradores globales. Las tarjetas se abren sin salir de estas vistas. Ver [decisión 0044](docs/decisions/0044-personal-work-and-spaces.md) y [notas 0.16.0](docs/releases/0.16.0.md).
+
+### Desktop notifications (0.17.0)
+
+Settings → Notifications and Inbox expose six personal desktop preferences:
+scheduler, watched-task updates, AI claims, AI updates/results, assignments and
+mentions. Activate each browser explicitly, allow its permission prompt and use
+Send test. Settings apply only to the current instance. Explicit logout disables
+that browser; activate it again after signing in. Browser/OS policy controls
+whether background popups are displayed.
+
+Deploy migration `0018_desktop_push` and configure `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` (secret) and `VAPID_SUBJECT` (a valid `mailto:` contact).
+Generate a standard P-256 VAPID keypair once per instance and retain it securely;
+rotation requires browser resubscription. Never store the private key in source
+or export browser endpoint capability URLs. The existing Worker cron now runs
+every minute, with durable, retryable delivery. See ADR 0047 for security and
+transport limits and `docs/product/notification-system-plan.md` for the proposed
+broader notification system, including future channels and noise controls.

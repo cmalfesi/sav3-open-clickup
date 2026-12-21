@@ -1,3 +1,5 @@
+import {deliverPush,pushRoute} from '../lib/push-service';
+import {pushWorkerResponse} from '../lib/push-worker';
 import {personalWorkRoute} from '../lib/personal-work-service';
 import {presenceRoute} from '../lib/presence-service';
 import {aiWorkRoute} from '../lib/ai-work-route';
@@ -29,9 +31,10 @@ import { customFieldRoute } from "../lib/custom-field-service";
 import {safeAppReturnTo} from '../lib/task-links';
 
 const worker = {
-  async scheduled(_controller:ScheduledController,env:Cloudflare.Env,ctx:ExecutionContext){if(env.DB)ctx.waitUntil(Promise.all([runScheduledWork(env.DB),runReports(env.DB,env),deliverWebhooks(env.DB)]));},
+  async scheduled(_controller:ScheduledController,env:Cloudflare.Env,ctx:ExecutionContext){if(env.DB)ctx.waitUntil(Promise.all([(async()=>{await runScheduledWork(env.DB!);await deliverPush(env.DB!,env);})(),runReports(env.DB,env),deliverWebhooks(env.DB)]));},
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
+    if(url.pathname==='/push-sw.js'&&['GET','HEAD'].includes(request.method))return pushWorkerResponse(request.method);
     if(url.pathname.startsWith("/api/v1/")){url.pathname=url.pathname.replace("/api/v1/","/api/");request=new Request(url,request);}
     if (url.pathname.replace(/\/$/, "") === "/lab-report")
       return privateResponse(new Response("Not found", { status: 404 }));
@@ -43,6 +46,7 @@ const worker = {
     const loaded = await loadActor(env.DB, request);
     const isMcp=url.pathname==='/mcp'||url.pathname==='/api/integrations/mcp';
     const actor=loaded?{...loaded,channel:(isMcp?'mcp':loaded.kind==='token'?'api':'web') as 'mcp'|'api'|'web'}:null;
+    const pushResponse=await pushRoute(request,env.DB,actor,env);if(pushResponse){if(pushResponse.ok&&request.method==='POST'&&url.pathname==='/api/push/test')ctx.waitUntil(deliverPush(env.DB,env));return privateResponse(pushResponse);}
     const personalResponse=await personalWorkRoute(request,env.DB,actor);if(personalResponse)return privateResponse(personalResponse);
     const aiResponse=await aiWorkRoute(request,env.DB,actor);if(aiResponse)return privateResponse(aiResponse);
     if(url.pathname==='/api/auth/capabilities')return privateResponse(Response.json({google:googleReady(env),email:mailReady(env)}));

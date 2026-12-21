@@ -1,9 +1,9 @@
 declare namespace Cloudflare {
   interface Env {
-    CLICKUP_BOOTSTRAP_OWNER_ID?: string;
-    CLICKUP_BOOTSTRAP_OWNER_EMAIL?: string;
-    CLICKUP_BOOTSTRAP_OWNER_ENROLL?: string;
     SAV3_JOB_SECRET?: string;
+    VAPID_PUBLIC_KEY?: string;
+    VAPID_PRIVATE_KEY?: string;
+    VAPID_SUBJECT?: string;
     RESEND_API_KEY?: string;
     MAIL_FROM?: string;
     GOOGLE_CLIENT_ID?: string;

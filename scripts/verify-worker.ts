@@ -19,6 +19,17 @@ try{const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').
  if(loginPage.status!==200||!loginHtml.includes('/signin-with-chatgpt?return_to='+encodeURIComponent(taskUrl)))throw new Error('Login does not preserve task destination for owner sign-in');
  console.log('Shared task redirects to login with its original destination');
  await db.prepare("INSERT INTO RestoreState(id,ownerKey,complete) VALUES('backup-2026-10-30','qa-native',1)").run();
+ const sw=await mf.dispatchFetch('https://site.test/push-sw.js');
+ if(sw.status!==200||sw.headers.get('Service-Worker-Allowed')!=='/'||!(await sw.text()).includes("addEventListener('push'"))throw new Error('Public service worker missing');
+ const pushAnon=await mf.dispatchFetch('https://site.test/api/push/settings');if(pushAnon.status!==401)throw new Error('Anonymous push settings exposed');
+ const pushSettings=await mf.dispatchFetch('https://site.test/api/push/settings',{headers:native});
+ if(pushSettings.status!==200||!(await pushSettings.json() as {preferences:{scheduler:boolean}}).preferences.scheduler)throw new Error('Push self settings unavailable');
+ const pushPrefs={scheduler:true,watcher:false,aiClaim:true,aiUpdate:true,assigned:true,mentions:true};
+ const pushSave=await mf.dispatchFetch('https://site.test/api/push/settings',{method:'PUT',headers:{...native,'Content-Type':'application/json'},body:JSON.stringify(pushPrefs)});
+ if(pushSave.status!==200)throw new Error('Push preferences not saved');
+ const pushCsrf=await mf.dispatchFetch('https://site.test/api/push/settings',{method:'PUT',headers:{...native,Origin:'https://evil.test','Content-Type':'application/json'},body:JSON.stringify(pushPrefs)});
+ if(pushCsrf.status!==403)throw new Error('Push preferences CSRF accepted');
+ console.log('Public push worker, private per-user settings and same-origin writes through compiled Worker passed');
  const helpPath='/help/ai-work';
  const anonymousHelp=await mf.dispatchFetch('https://site.test'+helpPath,{headers:{Accept:'text/html'},redirect:'manual'});
  if(anonymousHelp.status!==303||new URL(anonymousHelp.headers.get('Location')!).searchParams.get('return_to')!==helpPath)throw new Error('AI help must require sign-in and preserve its destination');

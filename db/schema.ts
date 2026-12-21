@@ -367,3 +367,29 @@ export const UserPresenceTable=sqliteTable('UserPresence',{
  lastActive:integer('lastActive').notNull(),
  visible:integer('visible').notNull().default(1),
 },t=>[primaryKey({columns:[t.userId,t.clientId]}),index('UserPresence_lastSeen_index').on(t.lastSeen)]);
+
+// Browser registrations and delivery receipts are device-local operational data;
+// they are deliberately excluded from portable workspace backups.
+export const PushPreferenceTable=sqliteTable("PushPreference",{
+ userId:text("userId").primaryKey().notNull().references(()=>UserTable.id,{onDelete:"cascade"}),
+ scheduler:integer("scheduler").notNull().default(1),watcher:integer("watcher").notNull().default(1),
+ aiClaim:integer("aiClaim").notNull().default(1),aiUpdate:integer("aiUpdate").notNull().default(1),
+ assigned:integer("assigned").notNull().default(1),mentions:integer("mentions").notNull().default(1)
+});
+export const PushSubscriptionTable=sqliteTable("PushSubscription",{
+ id:text("id").primaryKey().notNull(),userId:text("userId").notNull().references(()=>UserTable.id,{onDelete:"cascade"}),
+ deviceId:text("deviceId").notNull(),sessionId:text("sessionId"),endpoint:text("endpoint").notNull().unique(),
+ p256dh:text("p256dh").notNull(),auth:text("auth").notNull(),origin:text("origin").notNull(),
+ createdAt:integer("createdAt").notNull(),lastTestAt:integer("lastTestAt").notNull().default(0)
+},t=>[index("PushSubscription_user").on(t.userId),uniqueIndex("PushSubscription_device").on(t.deviceId)]);
+export const PushEventTable=sqliteTable("PushEvent",{
+ id:text("id").primaryKey().notNull(),userId:text("userId").notNull().references(()=>UserTable.id,{onDelete:"cascade"}),
+ taskId:text("taskId").references(()=>TaskTable.id,{onDelete:"cascade"}),kind:text("kind").notNull(),body:text("body").notNull(),
+ createdAt:integer("createdAt").notNull(),expanded:integer("expanded").notNull().default(0)
+},t=>[index("PushEvent_pending").on(t.expanded,t.createdAt)]);
+export const PushDeliveryTable=sqliteTable("PushDelivery",{
+ eventId:text("eventId").notNull().references(()=>PushEventTable.id,{onDelete:"cascade"}),
+ subscriptionId:text("subscriptionId").notNull().references(()=>PushSubscriptionTable.id,{onDelete:"cascade"}),
+ attempts:integer("attempts").notNull().default(0),nextAt:integer("nextAt").notNull(),
+ leaseUntil:integer("leaseUntil").notNull().default(0),claim:text("claim"),done:integer("done").notNull().default(0),lastStatus:integer("lastStatus")
+},t=>[uniqueIndex("PushDelivery_pair").on(t.eventId,t.subscriptionId),index("PushDelivery_due").on(t.done,t.nextAt)]);
