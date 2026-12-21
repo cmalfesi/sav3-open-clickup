@@ -12,7 +12,7 @@ export async function runReminders(db:D1Database,now=Date.now()){
  const due=(await db.prepare('SELECT * FROM Reminder WHERE cancelled=0 AND deliveredAt IS NULL AND dueAt<=? ORDER BY dueAt LIMIT 100').bind(now).all<{id:string;taskId:string;userId:string;dueAt:number;body:string}>()).results;let delivered=0;
  for(const r of due){const a=await activeServiceActor(db,r.userId);if(!a?.access.can('TASK',r.taskId)){await db.prepare('UPDATE Reminder SET cancelled=1 WHERE id=?').bind(r.id).run();continue;}
  const id='reminder:'+r.id+':'+r.dueAt;
- const result=await db.batch([db.prepare("INSERT OR IGNORE INTO Notification(id,userId,taskId,type,body,read,createdAt) SELECT ?,?,?,'reminder',?,0,? WHERE EXISTS(SELECT 1 FROM Reminder WHERE id=? AND dueAt=? AND deliveredAt IS NULL AND cancelled=0)").bind(id,r.userId,r.taskId,r.body,new Date(now).toISOString(),r.id,r.dueAt),db.prepare('UPDATE Reminder SET deliveredAt=? WHERE id=? AND dueAt=? AND deliveredAt IS NULL AND cancelled=0').bind(now,r.id,r.dueAt)]);delivered+=result[0].meta.changes;
+ const result=await db.batch([db.prepare("INSERT OR IGNORE INTO Notification(id,userId,taskId,type,body,read,createdAt) SELECT ?,?,?,'reminder',?,0,? WHERE EXISTS(SELECT 1 FROM Reminder WHERE id=? AND dueAt=? AND deliveredAt IS NULL AND cancelled=0)").bind(id,r.userId,r.taskId,r.body,new Date(now).toISOString(),r.id,r.dueAt),db.prepare('UPDATE Reminder SET deliveredAt=? WHERE id=? AND dueAt=? AND deliveredAt IS NULL AND cancelled=0').bind(now,r.id,r.dueAt)]);delivered+=result[0].meta.changes?1:0;
  }return {delivered};
 }
 export async function runRules(db:D1Database,now=Date.now(),onlyRule?:string){

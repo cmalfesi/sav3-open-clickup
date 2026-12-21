@@ -13,8 +13,11 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "lib/generated/**",
+    ".sites-runtime/**",
+    ".wrangler/**",
   ]),
   {
+    files: ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
     rules: {
       // These React 19 rules flag legitimate sync-from-server/dnd and external-state
       // patterns; keep them visible as warnings rather than blocking.

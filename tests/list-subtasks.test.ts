@@ -1,7 +1,7 @@
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
-import {describe,it,expect,vi} from 'vitest';
+import {describe,it,expect,beforeEach,afterEach,vi} from 'vitest';
 import {WorkspaceProvider} from '@/components/workspace-context';
 import {ListView} from '@/components/views/list-view';
 import type {Bootstrap} from '@/lib/hooks';
@@ -19,6 +19,8 @@ function render(role:'MEMBER'|'GUEST'){
  client.clear();return html;
 }
 describe('expanded subtask list',()=>{
+ beforeEach(()=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));});
+ afterEach(()=>vi.useRealTimers());
  it('places Add Subtask after the child rows, distinct from the root Add Task action',()=>{
   const html=render('MEMBER');
   expect(html).toContain('Child meeting');expect(html).toContain('Add Subtask');expect(html).toContain('Add Task');
