@@ -32,7 +32,7 @@ import {safeAppReturnTo} from '../lib/task-links';
 
 const worker = {
   async scheduled(_controller:ScheduledController,env:Cloudflare.Env,ctx:ExecutionContext){if(env.DB)ctx.waitUntil(Promise.all([(async()=>{await runScheduledWork(env.DB!);await deliverPush(env.DB!,env);})(),runReports(env.DB,env),deliverWebhooks(env.DB)]));},
-  async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>,onAuthenticated?:()=>void) {
     const url = new URL(request.url);
     if(url.pathname==='/push-sw.js'&&['GET','HEAD'].includes(request.method))return pushWorkerResponse(request.method);
     if(url.pathname.startsWith("/api/v1/")){url.pathname=url.pathname.replace("/api/v1/","/api/");request=new Request(url,request);}
@@ -46,6 +46,7 @@ const worker = {
     const loaded = await loadActor(env.DB, request);
     const isMcp=url.pathname==='/mcp'||url.pathname==='/api/integrations/mcp';
     const actor=loaded?{...loaded,channel:(isMcp?'mcp':loaded.kind==='token'?'api':'web') as 'mcp'|'api'|'web'}:null;
+    if(actor)onAuthenticated?.();
     const pushResponse=await pushRoute(request,env.DB,actor,env);if(pushResponse){if(pushResponse.ok&&request.method==='POST'&&url.pathname==='/api/push/test')ctx.waitUntil(deliverPush(env.DB,env));return privateResponse(pushResponse);}
     const personalResponse=await personalWorkRoute(request,env.DB,actor);if(personalResponse)return privateResponse(personalResponse);
     const aiResponse=await aiWorkRoute(request,env.DB,actor);if(aiResponse)return privateResponse(aiResponse);
@@ -54,7 +55,7 @@ const worker = {
     const recovery=await accountRecoveryRoute(request,env.DB,env);if(recovery)return privateResponse(recovery);
     const google=await googleRoute(request,env.DB,actor,env);if(google)return privateResponse(google);
     const reportSchedule=await reportScheduleRoute(request,env.DB,actor,env);if(reportSchedule)return privateResponse(reportSchedule);
-    const workflow=await workflowRoute(request,env.DB,actor,env.SAV3_JOB_SECRET);if(workflow)return privateResponse(workflow);
+    const workflow=await workflowRoute(request,env.DB,actor,env.SAV3_JOB_SECRET,()=>deliverPush(env.DB!,env));if(workflow)return privateResponse(workflow);
     const operation=await operationalRoute(request,env.DB,env.BUCKET,actor,env.ASSETS);if(operation)return privateResponse(operation);
     const transform=await fieldTransformRoute(request,env.DB,actor);if(transform)return privateResponse(transform);
     const customFields = await customFieldRoute(request,env.DB,actor);
@@ -112,4 +113,14 @@ const worker = {
   },
 };
 
-export default worker;
+// Dispatch already-committed events promptly after any successful API mutation.
+// The cron/HTTP scheduler remains responsible for future reminders and retries
+// when no user is interacting with the app.
+const pushAwareWorker={...worker,async fetch(request:Request,env:Cloudflare.Env,ctx:ExecutionContext<{CONNECTORS?:ConnectorBinding}>){
+ let authenticated=false;
+ const response=await worker.fetch(request,env,ctx,()=>{authenticated=true;});
+ if(authenticated&&env.DB&&response.ok&&(new URL(request.url).pathname.startsWith('/api/')||new URL(request.url).pathname==='/mcp')&&!['GET','HEAD','OPTIONS'].includes(request.method))ctx.waitUntil(deliverPush(env.DB,env));
+ return response;
+}};
+
+export default pushAwareWorker;

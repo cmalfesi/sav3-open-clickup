@@ -95,3 +95,9 @@ it('service worker displays the message and restricts notification clicks to int
  expect(shown).toHaveBeenCalledWith('Task',expect.objectContaining({body:'Reminder',tag:'stable',data:{url:'/inbox'}}));
  handlers.notificationclick({notification:{close:closed,data:{url:'/l/list?task=task'}},waitUntil:(p:Promise<unknown>)=>{pending=p;}});await pending;expect(opened).toHaveBeenCalledWith(origin+'/l/list?task=task');expect(closed).toHaveBeenCalled();
 });
+it('reports actual scheduler health rather than assuming a configured cron is active',async()=>{
+ await db.prepare("DELETE FROM OperationSetting WHERE key='lastJobRun'").run();
+ const missing=await (await call(await actor(),'/api/push/settings'))!.json() as {schedulerHealthy:boolean;lastSchedulerRun:number|null};expect(missing.schedulerHealthy).toBe(false);expect(missing.lastSchedulerRun).toBeNull();
+ await db.prepare("INSERT INTO OperationSetting(key,value,updatedAt,updatedBy) VALUES('lastJobRun','{}',?,'scheduler')").bind(Date.now()).run();
+ const active=await (await call(await actor(),'/api/push/settings'))!.json() as {schedulerHealthy:boolean};expect(active.schedulerHealthy).toBe(true);
+});

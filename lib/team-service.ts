@@ -1,4 +1,4 @@
-import {detachPushDevice} from './push-service';
+import {detachPushDevice} from './push-device';
 import {SESSION_IDLE_SECONDS,cookieToken,sessionCookie} from "./session-policy";
 export {cookieName,sessionCookie} from "./session-policy";
 import {nextUserColor} from "./user-colors";
