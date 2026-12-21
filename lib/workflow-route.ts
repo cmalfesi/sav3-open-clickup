@@ -4,7 +4,7 @@ import {AccessError,type Actor} from './access-context';
 import {ruleSchema,runRules,runScheduledWork} from './automation-service';
 import {canReadField} from './field-runtime';
 import {csvResponse} from './csv';
-export async function workflowRoute(req:Request,db:D1Database,a:Actor|null,jobSecret?:string):Promise<Response|null>{
+export async function workflowRoute(req:Request,db:D1Database,a:Actor|null,jobSecret?:string,afterScheduledWork?:()=>Promise<unknown>):Promise<Response|null>{
  const u=new URL(req.url),path=u.pathname;
  if(!/^\/api\/(workflows|reminders|jobs|historical)(\/|$)/.test(path)&&path!=='/api/notifications/snooze')return null;
  try{
@@ -14,7 +14,7 @@ export async function workflowRoute(req:Request,db:D1Database,a:Actor|null,jobSe
  const service=!!jobSecret&&token.length===jobSecret.length&&timingSafeEqual(Buffer.from(token),Buffer.from(jobSecret));
  if(!service&&(!a?.access.admin||a.kind==='token'))throw new AccessError(403,'Acceso de scheduler requerido.');
  if(!service&&req.headers.get('Origin')!==u.origin&&a?.kind!=='native')throw new AccessError(403,'Origen no permitido.');
- return Response.json(await runScheduledWork(db));
+ const jobs=await runScheduledWork(db);const push=await afterScheduledWork?.();return Response.json({...jobs,...(push?{push}:{})});
  }
  if(!a)throw new AccessError(401,'Iniciá sesión.');
  const mutation=!['GET','HEAD'].includes(req.method);

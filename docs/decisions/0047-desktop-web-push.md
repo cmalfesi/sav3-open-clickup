@@ -1,6 +1,10 @@
 # Desktop Web Push and per-user preferences
 
-Scheduled work runs every minute in the existing Worker cron. Reminders are
+The Worker cron expression is configured for every minute. Production requires
+a host that actually attaches scheduled invocations; the expression alone is
+not proof of activation. The notification panel reports last successful run.
+For hosts without a native trigger, use the standalone HTTP scheduler described
+in scheduler-worker/README.md. Reminders are
 written to Inbox before transport dispatch. A push subscription belongs to one
 user and browser cookie; local registrations also require the original session
 to remain valid. Explicit logout detaches that browser. Account switches must
@@ -35,3 +39,7 @@ handler or app cache. Notification clicks only navigate to this origin's Inbox
 or task route. Permission is requested only from the activation button. Browser
 and OS policy can delay or suppress popups; provider acceptance is not proof a
 human saw a notification. This release does not add email or a native mobile app.
+
+Committed events also dispatch after authenticated API mutations. This keeps
+interactive assignment/mention/watcher/AI delivery independent of a cron tick;
+future reminders and offline retries still require a verified timer.

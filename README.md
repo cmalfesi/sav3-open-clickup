@@ -516,11 +516,18 @@ Deploy migration `0018_desktop_push` and configure `VAPID_PUBLIC_KEY`,
 `VAPID_PRIVATE_KEY` (secret) and `VAPID_SUBJECT` (a valid `mailto:` contact).
 Generate a standard P-256 VAPID keypair once per instance and retain it securely;
 rotation requires browser resubscription. Never store the private key in source
-or export browser endpoint capability URLs. The existing Worker cron now runs
-every minute, with durable, retryable delivery. See ADR 0047 for security and
+or export browser endpoint capability URLs. The Worker cron is configured for every minute, with durable, retryable delivery;
+production still requires an attached trigger, verified in scheduler health. See ADR 0047 for security and
 transport limits and `docs/product/notification-system-plan.md` for the proposed
 broader notification system, including future channels and noise controls.
 
 AI text links (0.17.1): result summaries, limitations, conversations and artifact
 notes automatically link web URLs in a separate tab. Text and history remain
 unchanged, and model output is never interpreted as executable HTML.
+
+Notification delivery health (0.17.2): committed events dispatch after API writes.
+The panel shows the actual last scheduler run. Future reminders and offline
+retries require a verified timer, not only a cron expression in source. For hosts
+without native scheduled invocations, see `scheduler-worker/README.md` for the
+standalone minute HTTP scheduler and secret setup. This auxiliary worker must be
+deployed in a Cloudflare account separately; it is not activated by a Site deploy.

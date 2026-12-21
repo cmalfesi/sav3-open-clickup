@@ -1,3 +1,5 @@
+import {deviceCookieName,pushDevice,detachPushDevice} from './push-device';
+export {detachPushDevice} from './push-device';
 import {randomUUID,createHash} from 'node:crypto';
 import {buildPushPayload} from '@block65/webcrypto-web-push';
 import {z} from 'zod';
@@ -7,9 +9,6 @@ import {allowedPushEndpoint,pushDefaults,pushKinds,pushPreferencesSchema,subscri
 
 export type PushEnvironment={VAPID_PUBLIC_KEY?:string;VAPID_PRIVATE_KEY?:string;VAPID_SUBJECT?:string};
 export const pushReady=(env:PushEnvironment)=>!!(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT);
-const deviceCookieName=(req:Request)=>new URL(req.url).protocol==='https:'?'__Host-sav3_push_device':'sav3_push_device';
-export function pushDevice(req:Request){return req.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(deviceCookieName(req)+'='))?.slice(deviceCookieName(req).length+1).match(/^[a-f0-9-]{36}$/i)?.[0];}
-export async function detachPushDevice(db:D1Database,req:Request,userId:string){const device=pushDevice(req);if(device)await db.prepare('DELETE FROM PushSubscription WHERE deviceId=? AND userId=?').bind(device,userId).run();}
 export async function pushPreferences(db:D1Database,userId:string){const r=await db.prepare('SELECT scheduler,watcher,aiClaim,aiUpdate,assigned,mentions FROM PushPreference WHERE userId=?').bind(userId).first<Record<PushKind,number>>();return r?Object.fromEntries(pushKinds.map(k=>[k,!!r[k]])) as Record<PushKind,boolean>:{...pushDefaults};}
 async function json(req:Request){if(Number(req.headers.get('Content-Length')??0)>8192)throw new AccessError(413,'Solicitud demasiado grande.');const raw=await req.text();if(raw.length>8192)throw new AccessError(413,'Solicitud demasiado grande.');return JSON.parse(raw);}
 export async function pushRoute(req:Request,db:D1Database,a:Actor|null,env:PushEnvironment):Promise<Response|null>{
@@ -21,7 +20,8 @@ export async function pushRoute(req:Request,db:D1Database,a:Actor|null,env:PushE
   const device=pushDevice(req);
   if(u.pathname==='/api/push/settings'&&req.method==='GET'){
    const current=device?await db.prepare('SELECT id FROM PushSubscription WHERE deviceId=? AND userId=? AND origin=?').bind(device,a.user.id,u.origin).first():null;
-   return Response.json({ready:pushReady(env),publicKey:pushReady(env)?env.VAPID_PUBLIC_KEY:null,preferences:await pushPreferences(db,a.user.id),deviceEnabled:!!current});
+   const scheduler=await db.prepare("SELECT updatedAt FROM OperationSetting WHERE key='lastJobRun'").first<{updatedAt:number}>();
+   return Response.json({lastSchedulerRun:scheduler?.updatedAt??null,schedulerHealthy:!!scheduler&&scheduler.updatedAt>Date.now()-180000,ready:pushReady(env),publicKey:pushReady(env)?env.VAPID_PUBLIC_KEY:null,preferences:await pushPreferences(db,a.user.id),deviceEnabled:!!current});
   }
   if(u.pathname==='/api/push/settings'&&req.method==='PUT'){
    const p=pushPreferencesSchema.parse(await json(req));
