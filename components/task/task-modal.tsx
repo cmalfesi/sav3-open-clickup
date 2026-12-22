@@ -304,7 +304,7 @@ export function TaskModal({
                           <CustomFieldControl
                             field={f}
                             value={task.customFieldValues.find((cv) => cv.customFieldId === f.id)?.value}
-                            onChange={(value) => setField.mutate({ fieldId: f.id, value })}
+                            onChange={(value) => setField.mutateAsync({ fieldId: f.id, value })}
                           />
                         </DetailRow>
                       ))}

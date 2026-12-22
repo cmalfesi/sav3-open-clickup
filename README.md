@@ -531,3 +531,10 @@ retries require a verified timer, not only a cron expression in source. For host
 without native scheduled invocations, see `scheduler-worker/README.md` for the
 standalone minute HTTP scheduler and secret setup. This auxiliary worker must be
 deployed in a Cloudflare account separately; it is not activated by a Site deploy.
+
+Website fields (0.17.3): saved HTTP/HTTPS links open in a new browser tab from task
+cards and list/table columns. Copy and Edit are separate accessible controls.
+An empty field offers Add link; the editor validates the address, accepts bare
+domains via HTTPS, saves explicitly and keeps failed edits visible for retry.
+Escape or Cancel discards a draft; view-only users can open/copy links without
+receiving edit controls. No URL is fetched to generate previews.
