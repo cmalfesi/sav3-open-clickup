@@ -19,10 +19,9 @@ import assets from './bundled-browser-assets.js';
 export * from './app-worker.js';
 const decoded=new Map();
 export default {...worker,async fetch(request,env,ctx){
- const response=await worker.fetch(request,env,ctx);
  const path=new URL(request.url).pathname;
  const entry=Object.hasOwn(assets,path)?assets[path]:null;
- if(response.status!==404||!entry||!['GET','HEAD'].includes(request.method))return response;
+ if(!entry||!['GET','HEAD'].includes(request.method))return worker.fetch(request,env,ctx);
  let bytes=decoded.get(path);
  if(!bytes){bytes=Uint8Array.from(atob(entry[1]),c=>c.charCodeAt(0));decoded.set(path,bytes);}
  return new Response(request.method==='HEAD'?null:bytes,{headers:{'Content-Type':entry[0],'Content-Length':String(bytes.byteLength),'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff','X-Static-Source':'bundled-fallback'}});

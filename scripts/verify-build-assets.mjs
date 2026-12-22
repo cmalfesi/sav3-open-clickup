@@ -22,7 +22,7 @@ try {
   const response=await mf.dispatchFetch('https://site.test/'+asset);
   if(response.status!==200)throw new Error('Browser asset '+asset+' returned '+response.status);
   if(!Buffer.from(await response.arrayBuffer()).equals(readFileSync(resolve('dist/client',asset))))throw new Error('Browser asset bytes differ: '+asset);
-  if(fallback&&response.headers.get('X-Static-Source')!=='bundled-fallback')throw new Error('Fallback was not exercised: '+asset);
+  if(response.headers.get('X-Static-Source')!=='bundled-fallback')throw new Error('Fallback was not exercised: '+asset);
  }
  if(fallback){
   for(const path of ['/_next/static/missing.js','/restored-files/private.bin','/uploads/private.png']){
