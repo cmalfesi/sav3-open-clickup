@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { CustomFieldWithOptions } from "@/lib/queries";
 import { CustomFieldType } from "@/lib/enums";
 import { DateControl } from "@/components/menus/date-control";
+import { WebsiteFieldControl } from "./website-field-control";
 
 export function CustomFieldControl({
   field,
@@ -19,12 +20,13 @@ export function CustomFieldControl({
 }: {
   field: CustomFieldWithOptions;
   value: unknown;
-  onChange: (value: unknown) => void;
+  onChange: (value: unknown) => void | Promise<unknown>;
   compact?: boolean;
 }) {
   const {currentUser,authorization}=useWorkspace();
   const config=field.config as {editorIds?:string[]}|null;
   const readOnly=authorization.role==='GUEST'||!!(config?.editorIds?.length&&!['OWNER','ADMIN'].includes(authorization.role)&&!config.editorIds.includes(currentUser.id));
+  if(field.type===CustomFieldType.URL)return <WebsiteFieldControl name={field.name} value={value} onChange={onChange} readOnly={readOnly}/>;
   if(field.type===CustomFieldType.PROGRESS)return <ProgressControl field={field} value={value} onChange={onChange} readOnly={readOnly}/>;
   if(config?.editorIds?.length&&!['OWNER','ADMIN'].includes(authorization.role)&&!config.editorIds.includes(currentUser.id))return <span title="Campo de solo lectura">{Array.isArray(value)?value.map(v=>field.options.find(o=>o.id===v)?.label??String(v)).join(', '):field.options.find(o=>o.id===value)?.label??String(value??'—')}</span>;
   if(field.type===CustomFieldType.FORMULA)return <span title="Calculado automáticamente">{value===null||value===undefined?"—":String(value)}</span>;

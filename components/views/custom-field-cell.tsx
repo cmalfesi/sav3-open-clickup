@@ -4,6 +4,7 @@ import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CustomFieldWithOptions } from "@/lib/queries";
 import { CustomFieldType } from "@/lib/enums";
+import { WebsiteFieldControl } from "./website-field-control";
 
 type CFValue = { customFieldId: string; value: unknown };
 
@@ -92,11 +93,7 @@ export function CustomFieldCell({
     }
 
     case CustomFieldType.URL:
-      return (
-        <a href={String(value)} className="text-[13px] text-cu-purple hover:underline" onClick={(e) => e.stopPropagation()}>
-          {String(value)}
-        </a>
-      );
+      return <WebsiteFieldControl name={field.name} value={value} readOnly />;
 
     default:
       return <span className="truncate text-[13px] text-cu-text">{String(value)}</span>;

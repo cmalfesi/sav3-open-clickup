@@ -582,7 +582,7 @@ function TaskDataColumns({task,customFields,onUpdate}:{
     {show('createdBy')&&<div className="py-2 pr-2"><CreatedByCell user={task.createdBy}/></div>}
     {show('aiEnabled')&&<div className="py-2 text-xs text-cu-text-secondary">{task.aiExecution?.enabled?'Sí':'No'}</div>}
     {show('aiExecution')&&<div className="py-2"><AiExecutionIndicator summary={task.aiExecution}/></div>}
-    {customFields.map(field=><div key={field.id} className="py-2" onClick={e=>e.stopPropagation()}><CustomFieldControl field={field} value={task.customFieldValues.find(v=>v.customFieldId===field.id)?.value} onChange={value=>setField.mutate({taskId:task.id,fieldId:field.id,value})} compact/></div>)}
+    {customFields.map(field=><div key={field.id} className="py-2" onClick={e=>e.stopPropagation()}><CustomFieldControl field={field} value={task.customFieldValues.find(v=>v.customFieldId===field.id)?.value} onChange={value=>setField.mutateAsync({taskId:task.id,fieldId:field.id,value})} compact/></div>)}
   </>;
 }
 
